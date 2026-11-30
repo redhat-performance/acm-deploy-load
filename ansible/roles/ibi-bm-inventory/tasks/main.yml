@@ -49,9 +49,7 @@
     prefix_length: "{{ ocloud_bm_machine_network | ansible.utils.ipaddr('prefix') }}"
     gateway: "{{ ocloud_bm_default_gateway_address }}"
     dns_address: "{{ ocloud_bm_dns_address if ocloud_bm_dns_address else hostvars[groups['bastion'][0]]['lab_ip'] }}"
-    install_disk: >-
-      {{ (_lab_data.hw_install_disk[lab] | default({}))[node.name.split('.')[0].split('-') | last]
-         | default('/dev/sda') }}
+    install_disk: "{{ (hw_install_disk[lab] | default({}))[node.name.split('.')[0].split('-') | last] | default('/dev/sda') }}"
     hostname: "{{ node.name | split('.') | first }}"
   loop: "{{ _available_bm_nodes }}"
   loop_control:
