@@ -36,6 +36,13 @@ ocloud_clustertemplate_namespace: "version-{{ ocloud_clustertemplate_ocp_version
 # Cluster template folder convention - version_4_22_20
 ocloud_clustertemplate_folder: "version_{{ ocloud_clustertemplate_ocp_version | replace('.', '_') }}"
 
+# Hardware provisioning timeout used in generated ClusterTemplates.  Values are
+# keyed by install type and can be overridden from inventory or extra vars.
+# IBI provisions from its seed image and normally completes sooner than AI.
+ocloud_hardware_provisioning_timeouts:
+  ai: "90m"
+  ibi: "20m"
+
 ########################################################
 # IBU Seed Image vars
 ########################################################

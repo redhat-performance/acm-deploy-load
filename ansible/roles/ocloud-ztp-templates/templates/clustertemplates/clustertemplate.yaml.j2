@@ -10,7 +10,7 @@ spec:
   release: "{{ ocloud_clustertemplate_ocp_version }}"
   templateDefaults:
     hwMgmtDefaults:
-      hardwareProvisioningTimeout: "90m"
+      hardwareProvisioningTimeout: "{{ ocloud_hardware_provisioning_timeouts[item.type] }}"
       nodeGroupData:
 {% for ng in profile.node_groups %}
         - name: {{ ng }}
