@@ -434,9 +434,15 @@ def generate_ocloud_deploy_load_report(
     if not skip_inspection:
       log_write(report, " * Phase 2 (Inspection): batch={}, interval={}s, timeout={}s".format(
           cliargs.inspect_batch, cliargs.inspect_interval, cliargs.inspect_timeout))
+      if not skip_install:
+        log_write(report, "  * Post-inspect cooldown: {}s :: {}".format(
+            cliargs.inspect_cooldown, str(timedelta(seconds=cliargs.inspect_cooldown))))
     if not skip_install:
       log_write(report, " * Phase 3 (Install): batch={}, interval={}s, timeout={}s".format(
           cliargs.install_batch, cliargs.install_interval, cliargs.install_timeout))
+      if not skip_upgrade:
+        log_write(report, "  * Post-install cooldown: {}s :: {}".format(
+            cliargs.install_cooldown, str(timedelta(seconds=cliargs.install_cooldown))))
     if not skip_upgrade:
       log_write(report, " * Phase 4 (Upgrade): batch={}, interval={}s, timeout={}s".format(
           cliargs.upgrade_batch, cliargs.upgrade_interval, cliargs.upgrade_timeout))
