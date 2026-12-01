@@ -49,9 +49,11 @@ spec:
                   namespace: rhacs-operator
                 spec:
                   channel: {{ rhacm_acs_operator_channel }}
+                  installPlanApproval: Manual # Prevent OLM auto-advancing to newer z-streams
                   name: rhacs-operator
                   source: {{ rhacm_acs_operator_source }}
                   sourceNamespace: {{ rhacm_acs_operator_source_namespace }}
+                  startingCSV: rhacs-operator.{{ rhacm_acs_operator_patch_level }}
             # CRS is a custom resource consumed by the RHACS Operator, not a Secret.
             - complianceType: musthave
               objectDefinition:
