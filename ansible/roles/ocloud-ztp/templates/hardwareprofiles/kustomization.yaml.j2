@@ -2,9 +2,14 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-{% if ocloud_hardware_mgmt_enabled %}
+{% if ocloud_hardware_profiles | length > 0 %}
 resources:
-- {{ ocloud_hardware_profile_name }}.yaml
+{% for profile in ocloud_hardware_profiles %}
+- {{ profile.name }}.yaml
+{% endfor %}
+{% if ocloud_firmware_approach == 'catalog' and ocloud_firmware_catalog_entries | length > 0 %}
+- firmware-catalog.yaml
+{% endif %}
 {% else %}
 resources: []
 {% endif %}

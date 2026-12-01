@@ -11,7 +11,4 @@ spec:
   oCloudSiteName: {{ ocloud_site_name }}
   description: {{ ocloud_resourcepool_description }}
   extensions:
-{% if ocloud_hardware_mgmt_enabled %}
-    hardware-profile: {{ ocloud_hardware_profile_name }}
-{% endif %}
     purpose: "ran-du"

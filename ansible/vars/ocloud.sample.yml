@@ -40,6 +40,10 @@ ocloud_bm_network_interface_idx: 0
 # VM O-Cloud vars - None
 # VM network vars are determined by the hv_vm inventory group rather than this vars file.
 
+# Day-0 HardwareProfile name injected into ProvisioningRequest hwMgmtParameters.
+# Must match a name in ocloud_hardware_profiles (vars/all.yml). Empty string = no firmware action.
+ocloud_day0_hardware_profile: ""
+
 # Profile controls topology and install type:
 #   std-ran-du:   3 masters + N workers (AI only)
 #   3node-ran-du: 3 schedulable masters (AI only)

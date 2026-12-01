@@ -41,7 +41,7 @@ ocloud_clustertemplate_folder: "version_{{ ocloud_clustertemplate_ocp_version | 
 # IBI provisions from its seed image and normally completes sooner than AI.
 ocloud_hardware_provisioning_timeouts:
   ai: "90m"
-  ibi: "20m"
+  ibi: "60m"
 
 ########################################################
 # IBU Seed Image vars

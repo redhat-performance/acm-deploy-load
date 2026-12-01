@@ -1,0 +1,19 @@
+---
+# FirmwareCatalog — used ONLY when ocloud_firmware_approach == 'catalog' (future/main hubs).
+# Do not apply to release-5.0 hubs: HardwareProfile on 5.0 has no firmwareImages field.
+# Catalog entries are immutable: encode version in the entry name so rolling to new
+# firmware means a new entry name + new HardwareProfile referencing it.
+apiVersion: clcm.openshift.io/v1alpha1
+kind: FirmwareCatalog
+metadata:
+  name: firmware-catalog
+  namespace: {{ ocloud_manager_namespace }}
+spec:
+  entries:
+{% for entry in ocloud_firmware_catalog_entries %}
+  - name: {{ entry.name }}
+    component: {{ entry.component }}
+    version: "{{ entry.version }}"
+    url: "{{ entry.url }}"
+    vendor: {{ entry.vendor }}
+{% endfor %}
