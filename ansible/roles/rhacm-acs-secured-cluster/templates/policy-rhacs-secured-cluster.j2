@@ -6,7 +6,6 @@ metadata:
   namespace: {{ rhacm_acs_policy_namespace }}
 spec:
   disabled: false
-  remediationAction: enforce
   policy-templates:
     - objectDefinition:
         apiVersion: policy.open-cluster-management.io/v1
@@ -48,6 +47,23 @@ spec:
                   source: {{ rhacm_acs_operator_source }}
                   sourceNamespace: {{ rhacm_acs_operator_source_namespace }}
                   startingCSV: rhacs-operator.{{ rhacm_acs_operator_patch_level }}
+    # Do not mark the operator policy compliant until the operator has
+    # registered the SecuredCluster CRD. This gates the dependent policy.
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: rhacs-operator-crd-ready
+        spec:
+          remediationAction: inform
+          severity: low
+          object-templates:
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: apiextensions.k8s.io/v1
+                kind: CustomResourceDefinition
+                metadata:
+                  name: securedclusters.platform.stackrox.io
 ---
 apiVersion: policy.open-cluster-management.io/v1
 kind: Policy
