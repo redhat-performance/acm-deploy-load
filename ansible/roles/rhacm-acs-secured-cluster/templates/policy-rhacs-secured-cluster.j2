@@ -54,10 +54,12 @@ spec:
                   source: {{ rhacm_acs_operator_source }}
                   sourceNamespace: {{ rhacm_acs_operator_source_namespace }}
                   startingCSV: rhacs-operator.{{ rhacm_acs_operator_patch_level }}
-            # CRS is a custom resource consumed by the RHACS Operator, not a Secret.
+            # The generated CRS is a Secret.  A ConfigurationPolicy requires a
+            # namespace for every namespaced object, so set it before embedding
+            # the CRS in the policy.
             - complianceType: musthave
               objectDefinition:
-{{ rhacm_acs_crs | indent(16, true) }}
+{{ rhacm_acs_crs | from_yaml | combine({'metadata': {'namespace': rhacm_acs_namespace}}, recursive=True) | to_nice_yaml(indent=2) | indent(16, true) }}
             - complianceType: musthave
               objectDefinition:
                 apiVersion: platform.stackrox.io/v1alpha1
