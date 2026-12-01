@@ -2,7 +2,7 @@
 apiVersion: policy.open-cluster-management.io/v1
 kind: Policy
 metadata:
-  name: {{ rhacm_acs_policy_name }}
+  name: {{ rhacm_acs_operator_policy_name }}
   namespace: {{ rhacm_acs_policy_namespace }}
 spec:
   disabled: false
@@ -17,12 +17,6 @@ spec:
           remediationAction: enforce
           severity: high
           object-templates:
-            - complianceType: musthave
-              objectDefinition:
-                apiVersion: v1
-                kind: Namespace
-                metadata:
-                  name: {{ rhacm_acs_namespace }}
             # Ensure the namespace used for the RHACS Operator exists.
             - complianceType: musthave
               objectDefinition:
@@ -54,6 +48,37 @@ spec:
                   source: {{ rhacm_acs_operator_source }}
                   sourceNamespace: {{ rhacm_acs_operator_source_namespace }}
                   startingCSV: rhacs-operator.{{ rhacm_acs_operator_patch_level }}
+---
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: {{ rhacm_acs_secured_cluster_policy_name }}
+  namespace: {{ rhacm_acs_policy_namespace }}
+spec:
+  disabled: false
+  remediationAction: enforce
+  dependencies:
+    - apiVersion: policy.open-cluster-management.io/v1
+      kind: Policy
+      name: {{ rhacm_acs_operator_policy_name }}
+      namespace: {{ rhacm_acs_policy_namespace }}
+      compliance: Compliant # RHACM should wait until the above Policy is fully Compliant
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: rhacs-secured-cluster
+        spec:
+          remediationAction: enforce
+          severity: high
+          object-templates:
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: v1
+                kind: Namespace
+                metadata:
+                  name: {{ rhacm_acs_namespace }}
             # The generated CRS is a Secret.  A ConfigurationPolicy requires a
             # namespace for every namespaced object, so set it before embedding
             # the CRS in the policy.
