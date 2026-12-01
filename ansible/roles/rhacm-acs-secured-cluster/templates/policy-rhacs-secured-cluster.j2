@@ -42,7 +42,7 @@ spec:
                   namespace: rhacs-operator
                 spec:
                   channel: {{ rhacm_acs_operator_channel }}
-                  installPlanApproval: Manual # Prevent OLM auto-advancing to newer z-streams
+                  installPlanApproval: Automatic
                   name: rhacs-operator
                   source: {{ rhacm_acs_operator_source }}
                   sourceNamespace: {{ rhacm_acs_operator_source_namespace }}
