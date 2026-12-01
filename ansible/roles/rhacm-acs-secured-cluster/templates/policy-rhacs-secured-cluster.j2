@@ -12,7 +12,7 @@ spec:
         apiVersion: policy.open-cluster-management.io/v1
         kind: ConfigurationPolicy
         metadata:
-          name: rhacs-secured-cluster
+          name: rhacs-operator-sub
         spec:
           remediationAction: enforce
           severity: high
@@ -68,7 +68,7 @@ spec:
         apiVersion: policy.open-cluster-management.io/v1
         kind: ConfigurationPolicy
         metadata:
-          name: rhacs-secured-cluster
+          name: rhacs-secured-cluster-operand
         spec:
           remediationAction: enforce
           severity: high
