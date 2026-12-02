@@ -19,4 +19,6 @@ ocloud_clustertemplate_version: "v{{ cluster_image_set | regex_replace('^openshi
 # ClusterTemplate revision appended to templateVersion (e.g. v1)
 ocloud_clustertemplate_revision: v1
 
+# Optional per-ProvisioningRequest HardwareProfile override.  Leave empty to
+# omit hwProfile and inherit the ClusterTemplate default.
 ocloud_day0_hardware_profile: ""

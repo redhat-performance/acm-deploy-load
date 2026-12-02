@@ -43,6 +43,12 @@ ocloud_hardware_provisioning_timeouts:
   ai: "90m"
   ibi: "60m"
 
+# Optional HardwareProfile applied by ClusterTemplate hwMgmtDefaults.  Leave
+# empty to omit hwProfile, allowing installations with no firmware action.
+# ProvisioningRequests omit hwProfile when their optional per-request override
+# is empty; otherwise their explicit value overrides this ClusterTemplate default.
+ocloud_clustertemplate_hardware_profile: ""
+
 ########################################################
 # IBU Seed Image vars
 ########################################################

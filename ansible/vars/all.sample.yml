@@ -108,7 +108,6 @@ cluster_image_set: openshift-4.22.1
 ocloud_location_name: location-lab
 ocloud_site_name: site-lab
 ocloud_resourcepool_name: resourcepool-lab
-ocloud_hardware_profile_name: hw-profile-lab
 # Clustertemplate name convention - sno-ran-du
 ocloud_clustertemplate_name: sno-ran-du
 # Clustertemplate version convention - v4-22-16 and determined from cluster_image_set
@@ -133,6 +132,9 @@ ocloud_hardware_profiles: []
 #   bmc_firmware:
 #     version: "7.30.10.50"
 #     url: "https://{{ groups['bastion'][0] }}:8443/firmware/R660-7.30.10.50.d9"
+# Optional HardwareProfile default in generated ClusterTemplates.  Leave empty
+# to omit hwProfile.  This must match an entry in ocloud_hardware_profiles.
+ocloud_clustertemplate_hardware_profile: ""
 # FirmwareCatalog entries — catalog mode only (future/main hubs). Ignored when ocloud_firmware_approach == "inline".
 ocloud_firmware_catalog_entries: []
 # Set to true only when targeting O-Cloud Manager 4.22.x, which uses a flat nodes list

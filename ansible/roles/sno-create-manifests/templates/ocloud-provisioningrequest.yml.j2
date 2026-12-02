@@ -17,7 +17,7 @@ spec:
       nodeGroupData:
       - name: master
         role: master
-{% if ocloud_day0_hardware_profile != "" %}
+{% if ocloud_day0_hardware_profile | default('', true) | length > 0 %}
         hwProfile: {{ ocloud_day0_hardware_profile }}
 {% endif %}
         resourcePoolId: {{ ocloud_resourcepool_name }}
