@@ -1,8 +1,35 @@
 ---
-apiVersion: ocloud.openshift.io/v1alpha1
+apiVersion: clcm.openshift.io/v1alpha1
 kind: HardwareProfile
 metadata:
-  name: {{ ocloud_hardware_profile_name }}
+  name: {{ item.name }}
+  namespace: {{ ocloud_manager_namespace }}
 spec:
-  description: "Hardware profile for lab servers"
-  interface: manual
+{% if item.bios_attributes is defined and item.bios_attributes %}
+  bios:
+    attributes:
+{% for key, value in item.bios_attributes.items() %}
+      {{ key }}: {{ value }}
+{% endfor %}
+{% else %}
+  bios: {}
+{% endif %}
+{% if ocloud_firmware_approach == 'inline' %}
+{% if item.bios_firmware is defined and item.bios_firmware %}
+  biosFirmware:
+    version: "{{ item.bios_firmware.version }}"
+    url: "{{ item.bios_firmware.url }}"
+{% endif %}
+{% if item.bmc_firmware is defined and item.bmc_firmware %}
+  bmcFirmware:
+    version: "{{ item.bmc_firmware.version }}"
+    url: "{{ item.bmc_firmware.url }}"
+{% endif %}
+{% elif ocloud_firmware_approach == 'catalog' %}
+{% if item.firmware_images is defined and item.firmware_images %}
+  firmwareImages:
+{% for img in item.firmware_images %}
+  - {{ img }}
+{% endfor %}
+{% endif %}
+{% endif %}

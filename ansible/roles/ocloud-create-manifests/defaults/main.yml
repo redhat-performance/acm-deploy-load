@@ -19,6 +19,4 @@ ocloud_clustertemplate_version: "v{{ cluster_image_set | regex_replace('^openshi
 # ClusterTemplate revision appended to templateVersion (e.g. v1)
 ocloud_clustertemplate_revision: v1
 
-# Hardware profile name (used when ocloud_hardware_mgmt_enabled is true)
-ocloud_hardware_profile_name: hw-profile-lab
-ocloud_hardware_mgmt_enabled: false
+ocloud_day0_hardware_profile: ""

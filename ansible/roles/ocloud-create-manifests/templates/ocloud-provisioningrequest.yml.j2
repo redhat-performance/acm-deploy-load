@@ -19,8 +19,8 @@ spec:
       nodeGroupData:
       - name: master
         role: master
-{% if ocloud_hardware_mgmt_enabled %}
-        hwProfile: {{ ocloud_hardware_profile_name }}
+{% if ocloud_day0_hardware_profile != "" %}
+        hwProfile: {{ ocloud_day0_hardware_profile }}
 {% endif %}
         resourcePoolId: {{ ocloud_resourcepool_name }}
         resourceSelector:
@@ -29,8 +29,8 @@ spec:
 {% if worker_nodes | length > 0 %}
       - name: worker
         role: worker
-{% if ocloud_hardware_mgmt_enabled %}
-        hwProfile: {{ ocloud_hardware_profile_name }}
+{% if ocloud_day0_hardware_profile != "" %}
+        hwProfile: {{ ocloud_day0_hardware_profile }}
 {% endif %}
         resourcePoolId: {{ ocloud_resourcepool_name }}
         resourceSelector:

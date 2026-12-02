@@ -16,8 +16,43 @@ ztp_argocd_base_path: telco-ran/configuration/argocd
 # Clustertemplate GitOps directory vars
 ########################################################
 # Hardware profiles vars
-ocloud_hardware_profile_name: hw-profile-lab
-ocloud_hardware_mgmt_enabled: false
+# Firmware approach: "inline" (biosFirmware/bmcFirmware — works on release-5.0, default)
+# or "catalog" (firmwareImages + FirmwareCatalog — future/main only)
+ocloud_firmware_approach: inline
+
+# HardwareProfile objects to render into the GitOps repo (one file per list entry).
+# The firmware combination is chosen by which profile a cluster references; all
+# three combinations (BIOS-only, BMC-only, both) are always rendered so every
+# choice is immediately referenceable without re-syncing.
+# All firmware/BIOS image URLs must be https:// — Dell iDRAC rejects plain HTTP.
+ocloud_hardware_profiles: []
+# - name: dell-r660-bios-2.10.1                           # BIOS-only
+#   bios_attributes: {}                                   # optional spec.bios.attributes
+#   bios_firmware:
+#     version: "2.10.1"
+#     url: "https://{{ groups['bastion'][0] }}:8443/bios/BIOS_G93PH_WN64_2.10.1.EXE"
+# - name: dell-r660-bmc-7.30.10.50                        # BMC/iDRAC-only
+#   bmc_firmware:
+#     version: "7.30.10.50"
+#     url: "https://{{ groups['bastion'][0] }}:8443/firmware/R660-7.30.10.50.d9"
+# - name: dell-r660-bios-2.10.1-bmc-7.30.10.50            # BIOS + BMC
+#   bios_firmware:
+#     version: "2.10.1"
+#     url: "https://{{ groups['bastion'][0] }}:8443/bios/BIOS_G93PH_WN64_2.10.1.EXE"
+#   bmc_firmware:
+#     version: "7.30.10.50"
+#     url: "https://{{ groups['bastion'][0] }}:8443/firmware/R660-7.30.10.50.d9"
+#   firmware_images: []  # used ONLY when approach == catalog (future/main)
+
+# Singleton FirmwareCatalog entries — used ONLY when ocloud_firmware_approach == 'catalog'
+# (future/main hubs). Do not apply to a release-5.0 hub (no firmwareImages field).
+# Catalog entries are immutable: new firmware version = new entry name + new profile name.
+ocloud_firmware_catalog_entries: []
+# - {name: dell-r660-bios-2.10.1, component: bios, version: "2.10.1",
+#    url: "https://.../BIOS_G93PH_WN64_2.10.1.EXE", vendor: Dell}
+# - {name: dell-r660-bmc-7.30.10.50, component: bmc, version: "7.30.10.50",
+#    url: "https://.../R660-7.30.10.50.d9", vendor: Dell}
+
 # Inventory vars
 # Location -> OCloudSite -> ResourcePool
 ocloud_location_name: location-lab

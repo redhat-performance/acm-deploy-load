@@ -20,12 +20,20 @@
 
 - name: Template clustertemplates hardwareprofiles resources
   ansible.builtin.template:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
-  loop:
-  - src: hardwareprofiles/hardware-profile.yaml.j2
-    dest: "{{ install_directory }}/rhacm-ztp/{{ ztp_repo_name }}/{{ ztp_argocd_base_path }}/clustertemplates/hardwareprofiles/{{ ocloud_hardware_profile_name }}.yaml"
-  - src: hardwareprofiles/kustomization.yaml.j2
+    src: hardwareprofiles/hardware-profile.yaml.j2
+    dest: "{{ install_directory }}/rhacm-ztp/{{ ztp_repo_name }}/{{ ztp_argocd_base_path }}/clustertemplates/hardwareprofiles/{{ item.name }}.yaml"
+  loop: "{{ ocloud_hardware_profiles }}"
+  when: ocloud_hardware_profiles | length > 0
+
+- name: Template clustertemplates FirmwareCatalog resource
+  ansible.builtin.template:
+    src: hardwareprofiles/firmware-catalog.yaml.j2
+    dest: "{{ install_directory }}/rhacm-ztp/{{ ztp_repo_name }}/{{ ztp_argocd_base_path }}/clustertemplates/hardwareprofiles/firmware-catalog.yaml"
+  when: ocloud_firmware_approach == 'catalog' and ocloud_firmware_catalog_entries | length > 0
+
+- name: Template clustertemplates hardwareprofiles kustomization
+  ansible.builtin.template:
+    src: hardwareprofiles/kustomization.yaml.j2
     dest: "{{ install_directory }}/rhacm-ztp/{{ ztp_repo_name }}/{{ ztp_argocd_base_path }}/clustertemplates/hardwareprofiles/kustomization.yaml"
 
 - name: Stat ocloud topology inventory directories

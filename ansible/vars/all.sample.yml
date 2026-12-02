@@ -113,7 +113,28 @@ ocloud_hardware_profile_name: hw-profile-lab
 ocloud_clustertemplate_name: sno-ran-du
 # Clustertemplate version convention - v4-22-16 and determined from cluster_image_set
 # ocloud_clustertemplate_version: v4-22-16
-ocloud_hardware_mgmt_enabled: false
+# Firmware approach: "inline" (release-5.0, uses biosFirmware/bmcFirmware) or "catalog" (future/main, uses FirmwareCatalog)
+ocloud_firmware_approach: inline
+# HardwareProfile objects to generate (used by ocloud-ztp role in rhacm-ztp-setup.yml).
+# All firmware URLs must be https:// — iDRAC rejects plain HTTP.
+ocloud_hardware_profiles: []
+# - name: dell-r660-bios-2.10.1
+#   bios_firmware:
+#     version: "2.10.1"
+#     url: "https://{{ groups['bastion'][0] }}:8443/bios/BIOS_G93PH_WN64_2.10.1.EXE"
+# - name: dell-r660-bmc-7.30.10.50
+#   bmc_firmware:
+#     version: "7.30.10.50"
+#     url: "https://{{ groups['bastion'][0] }}:8443/firmware/R660-7.30.10.50.d9"
+# - name: dell-r660-bios-2.10.1-bmc-7.30.10.50
+#   bios_firmware:
+#     version: "2.10.1"
+#     url: "https://{{ groups['bastion'][0] }}:8443/bios/BIOS_G93PH_WN64_2.10.1.EXE"
+#   bmc_firmware:
+#     version: "7.30.10.50"
+#     url: "https://{{ groups['bastion'][0] }}:8443/firmware/R660-7.30.10.50.d9"
+# FirmwareCatalog entries — catalog mode only (future/main hubs). Ignored when ocloud_firmware_approach == "inline".
+ocloud_firmware_catalog_entries: []
 # Set to true only when targeting O-Cloud Manager 4.22.x, which uses a flat nodes list
 # in ClusterTemplate defaults and ProvisioningRequests instead of the 5.0+ nodeGroups format.
 ocloud_legacy_nodes_enabled: false
