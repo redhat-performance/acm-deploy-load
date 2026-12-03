@@ -204,6 +204,12 @@ spec:
                     and prevents the need for additional reboots after the installation
                     is complete.
                   type: object
+                rootDeviceHints:
+                  description: Device selector passed to Assisted Installer for this host.
+                  properties:
+                    deviceName:
+                      type: string
+                  type: object
                 nodeNetwork:
                   description: NodeNetwork is a set of configurations pertaining
                     to the network settings for the node.
@@ -289,6 +295,12 @@ spec:
                         additionalProperties:
                           type: string
                         description: Custom node labels for this host
+                        type: object
+                      rootDeviceHints:
+                        description: Device selector passed to Assisted Installer for this host.
+                        properties:
+                          deviceName:
+                            type: string
                         type: object
                       nodeNetwork:
                         description: Per-host addressing keyed by interface name.

@@ -76,6 +76,10 @@ spec:
         nodes:
 {% for node in master_nodes %}
         - hostName: {{ node.hostname }}
+{% if install_type == 'ai' %}
+          rootDeviceHints:
+            deviceName: {{ node.install_disk | quote }}
+{% endif %}
           nodeNetwork:
             interfaces:
             - name: {{ ocloud_nic_interface }}
@@ -107,6 +111,10 @@ spec:
         nodes:
 {% for node in worker_nodes %}
         - hostName: {{ node.hostname }}
+{% if install_type == 'ai' %}
+          rootDeviceHints:
+            deviceName: {{ node.install_disk | quote }}
+{% endif %}
           nodeNetwork:
             interfaces:
             - name: {{ ocloud_nic_interface }}
