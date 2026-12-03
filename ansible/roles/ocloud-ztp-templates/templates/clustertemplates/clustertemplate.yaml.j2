@@ -15,6 +15,9 @@ spec:
 {% for ng in profile.node_groups %}
         - name: {{ ng }}
           role: {{ ng }}
+{% if ocloud_clustertemplate_hardware_profile | default('', true) | length > 0 %}
+          hwProfile: {{ ocloud_clustertemplate_hardware_profile }}
+{% endif %}
 {% endfor %}
     clusterInstanceDefaults: clusterinstance-defaults-{{ item.type }}-v1
     policyTemplateDefaults: policytemplate-defaults-v1

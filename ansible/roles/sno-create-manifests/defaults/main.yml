@@ -82,6 +82,8 @@ ocloud_clustertemplate_version: "v{{ ocloud_clustertemplate_ocp_version | replac
 # The revision for the clustertemplate version.
 ocloud_clustertemplate_revision: "v1"
 
+# Optional per-ProvisioningRequest HardwareProfile override.  Leave empty to
+# omit hwProfile and inherit the ClusterTemplate default.
 ocloud_day0_hardware_profile: ""
 ocloud_site_name: site-lab
 # Set to true only when targeting O-Cloud Manager 4.22.x, which uses a flat nodes list
