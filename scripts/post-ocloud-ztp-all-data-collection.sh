@@ -49,7 +49,7 @@ oc get sc -o yaml > ${output_dir}/storageclasses.yaml
 oc get pv > ${output_dir}/pv
 oc get pvc -A > ${output_dir}/pvc
 
-echo "$(date -u) :: Collecting baremetalhost data"
+echo "$(date -u) :: Collecting baremetalhost and firmware data"
 
 oc get baremetalhost -A > ${output_dir}/baremetalhosts
 oc get baremetalhost -A -o yaml > ${output_dir}/baremetalhosts.yaml
@@ -60,6 +60,11 @@ oc get baremetalhost -A --no-headers \
 oc get baremetalhost -A --no-headers \
   -o custom-columns=NAMESPACE:'.metadata.namespace',NAME:'.metadata.name',STATE:'.status.provisioning.state' \
   | awk '{print $3}' | sort | uniq -c > ${output_dir}/baremetalhosts.state_count
+
+oc get hostfirmwarecomponents -A > ${output_dir}/hostfirmwarecomponents
+oc get hostfirmwarecomponents -A -o yaml > ${output_dir}/hostfirmwarecomponents.yaml
+oc get hostfirmwaresettings -A > ${output_dir}/hostfirmwaresettings
+oc get hostfirmwaresettings -A -o yaml > ${output_dir}/hostfirmwaresettings.yaml
 
 echo "$(date -u) :: Collecting provisioningrequest data"
 
@@ -109,7 +114,18 @@ cat ${output_dir}/aci.status | grep -v local-agent-cluster | grep -v local-clust
 cat ${output_dir}/aci.status | grep "InstallationCompleted" | grep -v local-agent-cluster | \
   grep -v local-cluster | awk '{print $1}' > ${output_dir}/aci.InstallationCompleted
 
-echo "$(date -u) :: Collecting O-Cloud Manager (oran-o2ims) data"
+echo "$(date -u) :: Collecting O-Cloud Manager data"
+
+oc get clustertemplates -A > ${output_dir}/clustertemplates
+oc get clustertemplates -A -o yaml > ${output_dir}/clustertemplates.yaml
+oc get hardwareprofiles -A > ${output_dir}/hardwareprofiles
+oc get hardwareprofiles -A -o yaml > ${output_dir}/hardwareprofiles.yaml
+oc get firmwarecatalogs -A > ${output_dir}/firmwarecatalogs
+oc get firmwarecatalogs -A -o yaml > ${output_dir}/firmwarecatalogs.yaml
+oc get allocatednodes -A > ${output_dir}/allocatednodes
+oc get allocatednodes -A -o yaml > ${output_dir}/allocatednodes.yaml
+oc get nodeallocationrequests -A > ${output_dir}/nodeallocationrequests
+oc get nodeallocationrequests -A -o yaml > ${output_dir}/nodeallocationrequests.yaml
 
 oc get all -n oran-o2ims > ${output_dir}/oran-o2ims.all
 oc get pods -n oran-o2ims -o yaml > ${output_dir}/oran-o2ims.pods.yaml
