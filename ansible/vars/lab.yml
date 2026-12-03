@@ -5,8 +5,10 @@
 # Populate with lab in use
 lab: scalelab
 
-# Default disk device for IBI installation, keyed by lab and hardware model.
-# Hardware model is extracted from the hostname (e.g. d38-h14-000-r660 -> r660).
+# Installation disk keyed by lab and hardware model.  IBI uses it when creating
+# the prep ISO; agent-based installs pass the same stable by-path value as an
+# Assisted Installer rootDeviceHints.deviceName.
+# Resolution matches Jetlag: rack-unit-model, then rack-model, then model.
 hw_install_disk:
   scalelab:
     r750: /dev/disk/by-path/pci-0000:05:00.0-ata-1

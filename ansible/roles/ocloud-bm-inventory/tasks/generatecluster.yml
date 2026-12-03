@@ -35,11 +35,12 @@
   set_fact:
     node_list: "{{ node_list + [
       {
-        'hostname': available_bm_nodes[bm_offset|int + nodeIdx].name | split('.') | first,
+        'hostname': node_short_name,
         'role': 'master',
         'bmc_address': 'idrac-virtualmedia+https://' ~ available_bm_nodes[bm_offset|int + nodeIdx].pm_addr ~ '/redfish/v1/Systems/System.Embedded.1/',
         'bmc_user': available_bm_nodes[bm_offset|int + nodeIdx].pm_user | b64encode,
         'bmc_password': available_bm_nodes[bm_offset|int + nodeIdx].pm_password | b64encode,
+        'install_disk': hw_install_disk[lab][node_rack ~ '-' ~ node_unit ~ '-' ~ node_hw] | default(hw_install_disk[lab][node_rack ~ '-' ~ node_hw]) | default(hw_install_disk[lab][node_hw]),
         'mac_address': available_bm_nodes[bm_offset|int + nodeIdx].mac[ocloud_bm_network_interface_idx | int],
         'ip_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + nodeIdx + 1),
         'prefix_length': ocloud_bm_machine_network | ansible.utils.ipaddr('prefix'),
@@ -51,16 +52,23 @@
   loop_control:
     loop_var: nodeIdx
   when: _masters|int == 1
+  vars:
+    node_short_name: "{{ available_bm_nodes[bm_offset|int + nodeIdx].name | split('.') | first | replace('mgmt-', '') }}"
+    node_parts: "{{ node_short_name.split('-') }}"
+    node_rack: "{{ node_parts[0] }}"
+    node_unit: "{{ node_parts[1] if node_parts | length > 1 else '' }}"
+    node_hw: "{{ node_parts | last }}"
 
 - name: Generate nodes array for compact/standard (nodes start after 2 VIP addresses)
   set_fact:
     node_list: "{{ node_list + [
       {
-        'hostname': available_bm_nodes[bm_offset|int + nodeIdx].name | split('.') | first,
+        'hostname': node_short_name,
         'role': 'master' if nodeIdx < _masters|int else 'worker',
         'bmc_address': 'idrac-virtualmedia+https://' ~ available_bm_nodes[bm_offset|int + nodeIdx].pm_addr ~ '/redfish/v1/Systems/System.Embedded.1/',
         'bmc_user': available_bm_nodes[bm_offset|int + nodeIdx].pm_user | b64encode,
         'bmc_password': available_bm_nodes[bm_offset|int + nodeIdx].pm_password | b64encode,
+        'install_disk': hw_install_disk[lab][node_rack ~ '-' ~ node_unit ~ '-' ~ node_hw] | default(hw_install_disk[lab][node_rack ~ '-' ~ node_hw]) | default(hw_install_disk[lab][node_hw]),
         'mac_address': available_bm_nodes[bm_offset|int + nodeIdx].mac[ocloud_bm_network_interface_idx | int],
         'ip_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + nodeIdx + 3),
         'prefix_length': ocloud_bm_machine_network | ansible.utils.ipaddr('prefix'),
@@ -72,6 +80,12 @@
   loop_control:
     loop_var: nodeIdx
   when: _masters|int > 1
+  vars:
+    node_short_name: "{{ available_bm_nodes[bm_offset|int + nodeIdx].name | split('.') | first | replace('mgmt-', '') }}"
+    node_parts: "{{ node_short_name.split('-') }}"
+    node_rack: "{{ node_parts[0] }}"
+    node_unit: "{{ node_parts[1] if node_parts | length > 1 else '' }}"
+    node_hw: "{{ node_parts | last }}"
 
 - name: Append O-Cloud BM cluster data (SNO, no VIPs)
   set_fact:

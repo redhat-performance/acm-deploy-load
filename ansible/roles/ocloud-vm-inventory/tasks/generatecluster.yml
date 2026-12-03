@@ -31,6 +31,7 @@
         'bmc_address': 'redfish-virtualmedia+http://' ~ ('[' ~ hostvars[groups['hv_vm'][vmIdx]]['hv_ip'] ~ ']' if hostvars[groups['hv_vm'][vmIdx]]['hv_ip'] | ansible.utils.ipv6 else hostvars[groups['hv_vm'][vmIdx]]['hv_ip']) ~ ':9000/redfish/v1/Systems/' ~ hostvars[groups['hv_vm'][vmIdx]]['domain_uuid'],
         'bmc_user': bmc_username_base64,
         'bmc_password': bmc_password_base64,
+        'install_disk': ocloud_ai_vm_install_disk,
         'mac_address': hostvars[groups['hv_vm'][vmIdx]]['mac_address'],
         'ip_address': hostvars[groups['hv_vm'][vmIdx]]['ip'],
         'prefix_length': hostvars[groups['hv_vm'][vmIdx]]['network_prefix'],
