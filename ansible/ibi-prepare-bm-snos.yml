@@ -1,31 +1,32 @@
 ---
 # Playbook to prepare IBI disks on bare metal SNOs
 #
-# Reads the same ocp_inventory used by ocloud-bm-inventory to discover BM nodes.
-# Nodes in ibi_bm_extra_denylist_nodes are skipped. Generates a per-node IBI prep
-# ISO concurrently, then boots each node from its ISO via Dell iDRAC Redfish
-# concurrently and waits for each to power off (IBI prep completion).
+# Requires a generated inventory from generate-bm-inventory.yml.
+# Runs against the sno host group, which carries all required hostvars:
+# mac_address, ip_address, prefix_length, gateway, dns_address, install_disk,
+# bmc_address (raw pm_addr), bmc_user (raw), bmc_password (raw).
 #
-# To prep a single machine: add all other pm_addr values to ibi_bm_extra_denylist_nodes.
+# To prep a single machine: generate an inventory with only that SNO defined,
+# or exclude other pm_addr values via bm_extra_denylist_nodes.
 #
 # Forks controls concurrency for ISO generation and Redfish boot (e.g. -f 50).
 #
 # Example Usage:
 #
-# time ansible-playbook -i ansible/inventory ansible/ibi-prepare-bm-snos.yml
+# ansible-playbook -i ansible/inventory/scalelab-bm.local ansible/ibi-prepare-bm-snos.yml
 
-- name: Discover BM nodes and download openshift-install binary
+- name: Download openshift-install binary
   hosts: bastion
+  gather_facts: false
   vars_files:
   - vars/lab.yml
   - vars/all.yml
   - vars/ocloud.yml
   roles:
-  - ibi-bm-inventory
   - ibi-download-openshift-install
 
 - name: Generate per-node IBI prep ISO and boot via iDRAC Redfish concurrently
-  hosts: bm_ibi_prep
+  hosts: sno
   gather_facts: false
   # strategy: free
   vars_files:

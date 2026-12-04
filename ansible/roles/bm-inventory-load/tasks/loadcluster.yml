@@ -1,0 +1,46 @@
+---
+# bm-inventory-load loadcluster helper
+# Variables: cgroup (group name, e.g. 'compact-00001'), topo_dir ('compact' or 'standard')
+
+- name: Reset node list for {{ cgroup }}
+  set_fact:
+    _load_nodes: []
+
+- name: Build node list for {{ cgroup }}
+  set_fact:
+    _load_nodes: >-
+      {{ _load_nodes + [{
+        'hostname': host,
+        'role': hostvars[host]['role'],
+        'bmc_address': 'idrac-virtualmedia+https://' ~ hostvars[host]['bmc_address'] ~ '/redfish/v1/Systems/System.Embedded.1/',
+        'bmc_user': hostvars[host]['bmc_user'] | b64encode,
+        'bmc_password': hostvars[host]['bmc_password'] | b64encode,
+        'install_disk': hostvars[host]['install_disk'],
+        'mac_address': hostvars[host]['mac_address'],
+        'ip_address': hostvars[host]['ip_address'],
+        'prefix_length': hostvars[host]['prefix_length'],
+        'dns_address': hostvars[host]['dns_address'],
+        'default_gateway_address': hostvars[host]['gateway']
+      }] }}
+  loop: "{{ groups[cgroup] }}"
+  loop_control:
+    loop_var: host
+  no_log: true
+
+- name: Append {{ cgroup }} to ocloud_clusters
+  set_fact:
+    ocloud_clusters: >-
+      {{ ocloud_clusters + [{
+        'cluster_name': hostvars[groups[cgroup][0]]['cluster_name'],
+        'profile': hostvars[groups[cgroup][0]]['profile'],
+        'cluster_type': 'HighlyAvailable',
+        'topo_dir': topo_dir,
+        'machine_network': hostvars[groups[cgroup][0]]['machine_network'],
+        'ntp_source': hostvars[groups[cgroup][0]]['ntp_source'],
+        'masters': hostvars[groups[cgroup][0]]['masters'],
+        'workers': hostvars[groups[cgroup][0]]['workers'],
+        'api_address': hostvars[groups[cgroup][0]]['api_address'],
+        'ingress_address': hostvars[groups[cgroup][0]]['ingress_address'],
+        'labels': hostvars[groups[cgroup][0]]['labels'] | default({}),
+        'nodes': _load_nodes
+      }] }}

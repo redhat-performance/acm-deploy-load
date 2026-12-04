@@ -1,0 +1,27 @@
+---
+# Playbook to generate a bare-metal Ansible inventory file
+#
+# Reads ocp_inventory (a QUADS ocpinventory.json at a local path or quads URL),
+# filters machines already used by the bastion and hub control-plane, assigns
+# the remainder to cluster groups per cluster_definitions, and writes a YAML
+# inventory file to ansible/inventory/<lab>-bm.local (or bm_inventory_output).
+#
+# The generated file contains bmc_password values and must never be committed.
+# It is covered by ansible/inventory/.gitignore (*.local pattern).
+#
+# Run as:
+#   ansible-playbook -i ansible/inventory/<source> ansible/generate-bm-inventory.yml
+#
+# Then use the generated file for subsequent playbooks:
+#   ansible-playbook -i ansible/inventory/<lab>-bm.local ansible/ocloud-manifests.yml
+#   ansible-playbook -i ansible/inventory/<lab>-bm.local ansible/ibi-prepare-bm-snos.yml
+
+- name: Generate bare-metal inventory file
+  hosts: bastion
+  gather_facts: false
+  vars_files:
+  - vars/lab.yml
+  - vars/all.yml
+  - vars/ocloud.yml
+  roles:
+  - bm-inventory

@@ -1,0 +1,125 @@
+---
+# Generated bare-metal inventory
+# Source: {{ ocp_inventory }}
+# Lab: {{ lab }}
+# Generated: {{ ansible_date_time.date }}
+all:
+  children:
+    bastion:
+      hosts:
+        {{ groups['bastion'][0] }}:
+          ansible_ssh_user: {{ hostvars[groups['bastion'][0]]['ansible_ssh_user'] | default('root') }}
+          lab_ip: {{ hostvars[groups['bastion'][0]]['lab_ip'] | default('') }}
+    machines:
+      hosts:
+{% for node in _bm_enriched_nodes %}
+        {{ node.short_name }}:
+          bmc_address: {{ node.pm_addr }}
+          bmc_user: {{ node.pm_user }}
+          bmc_password: {{ node.pm_password }}
+          mac_address: {{ node.mac_address }}
+          install_disk: {{ node.install_disk }}
+          model: {{ node.model }}
+          rack: {{ node.rack }}
+          unit: {{ node.unit }}
+{% endfor %}
+    sno:
+{% if _bm_clusters | selectattr('topo_dir', 'equalto', 'sno') | list | length > 0 %}
+      hosts:
+{% for cluster in _bm_clusters if cluster.topo_dir == 'sno' %}
+{% set node = cluster.nodes[0] %}
+        {{ node.hostname }}:
+          bmc_address: {{ node.bmc_address }}
+          bmc_user: {{ node.bmc_user }}
+          bmc_password: {{ node.bmc_password }}
+          mac_address: {{ node.mac_address }}
+          install_disk: {{ node.install_disk }}
+          ip_address: {{ node.ip_address }}
+          prefix_length: {{ node.prefix_length }}
+          gateway: {{ node.gateway }}
+          dns_address: {{ node.dns_address }}
+          cluster_name: {{ cluster.cluster_name }}
+          role: master
+          profile: {{ cluster.profile }}
+          topo_dir: sno
+          cluster_type: SNO
+          masters: 1
+          workers: 0
+          labels: {{ cluster.labels | to_json }}
+{% endfor %}
+      vars:
+        machine_network: {{ bm_machine_network }}
+        ntp_source: {{ _bm_ntp_source }}
+{% else %}
+      hosts: {}
+{% endif %}
+    compact:
+{% if _bm_clusters | selectattr('topo_dir', 'equalto', 'compact') | list | length > 0 %}
+      children:
+{% for cluster in _bm_clusters if cluster.topo_dir == 'compact' %}
+        {{ cluster.cluster_name }}:
+          hosts:
+{% for node in cluster.nodes %}
+            {{ node.hostname }}:
+              role: {{ node.role }}
+              bmc_address: {{ node.bmc_address }}
+              bmc_user: {{ node.bmc_user }}
+              bmc_password: {{ node.bmc_password }}
+              mac_address: {{ node.mac_address }}
+              install_disk: {{ node.install_disk }}
+              ip_address: {{ node.ip_address }}
+              prefix_length: {{ node.prefix_length }}
+              gateway: {{ node.gateway }}
+              dns_address: {{ node.dns_address }}
+{% endfor %}
+          vars:
+            cluster_name: {{ cluster.cluster_name }}
+            profile: {{ cluster.profile }}
+            topo_dir: compact
+            cluster_type: HighlyAvailable
+            masters: {{ cluster.masters }}
+            workers: {{ cluster.workers }}
+            machine_network: {{ cluster.machine_network }}
+            ntp_source: {{ cluster.ntp_source }}
+            api_address: {{ cluster.api_address }}
+            ingress_address: {{ cluster.ingress_address }}
+            labels: {{ cluster.labels | to_json }}
+{% endfor %}
+{% else %}
+      children: {}
+{% endif %}
+    standard:
+{% if _bm_clusters | selectattr('topo_dir', 'equalto', 'standard') | list | length > 0 %}
+      children:
+{% for cluster in _bm_clusters if cluster.topo_dir == 'standard' %}
+        {{ cluster.cluster_name }}:
+          hosts:
+{% for node in cluster.nodes %}
+            {{ node.hostname }}:
+              role: {{ node.role }}
+              bmc_address: {{ node.bmc_address }}
+              bmc_user: {{ node.bmc_user }}
+              bmc_password: {{ node.bmc_password }}
+              mac_address: {{ node.mac_address }}
+              install_disk: {{ node.install_disk }}
+              ip_address: {{ node.ip_address }}
+              prefix_length: {{ node.prefix_length }}
+              gateway: {{ node.gateway }}
+              dns_address: {{ node.dns_address }}
+{% endfor %}
+          vars:
+            cluster_name: {{ cluster.cluster_name }}
+            profile: {{ cluster.profile }}
+            topo_dir: standard
+            cluster_type: HighlyAvailable
+            masters: {{ cluster.masters }}
+            workers: {{ cluster.workers }}
+            machine_network: {{ cluster.machine_network }}
+            ntp_source: {{ cluster.ntp_source }}
+            api_address: {{ cluster.api_address }}
+            ingress_address: {{ cluster.ingress_address }}
+            labels: {{ cluster.labels | to_json }}
+{% endfor %}
+{% else %}
+      children: {}
+{% endif %}

@@ -1,14 +1,16 @@
 ---
-# ocloud-bm-inventory generatecluster tasks
+# bm-inventory generatecluster tasks
 #
-# Assembles cluster data for one ocloud_cluster_definitions entry using
-# bare-metal nodes from available_bm_nodes (pre-filtered ocp_inventory list).
+# Assembles cluster data for one cluster_definitions entry using bare-metal nodes
+# from available_bm_nodes (pre-filtered ocp_inventory list). Node fields are
+# stored raw/neutral (no redfish URL wrapping, no base64 encoding) so both IBI
+# prep and the ocloud loader can consume them unchanged or with minimal shaping.
 #
 # Two independent counters are maintained across iterations:
 #   bm_offset    - index into available_bm_nodes (machines only)
 #   bm_ip_offset - addresses consumed so far (nodes + VIP pairs for MNO clusters)
 #
-# IP layout (linear, relative to ocloud_bm_node_ip_offset + bm_ip_offset):
+# IP layout (linear, relative to bm_node_ip_offset + bm_ip_offset):
 #   SNO:              +1 = node
 #   compact/standard: +1 = API VIP, +2 = Ingress VIP, +3..N = nodes
 
@@ -31,27 +33,28 @@
       (offset {{ bm_offset }} + {{ _masters }} masters + {{ _workers }} workers)
       but only {{ available_bm_nodes | length }} available after denylist filtering.
 
-- name: Generate nodes array for SNO
+- name: Generate nodes array for SNO (raw/neutral fields)
   set_fact:
     node_list: "{{ node_list + [
       {
         'hostname': node_short_name,
         'role': 'master',
-        'bmc_address': 'idrac-virtualmedia+https://' ~ available_bm_nodes[bm_offset|int + nodeIdx].pm_addr ~ '/redfish/v1/Systems/System.Embedded.1/',
-        'bmc_user': available_bm_nodes[bm_offset|int + nodeIdx].pm_user | b64encode,
-        'bmc_password': available_bm_nodes[bm_offset|int + nodeIdx].pm_password | b64encode,
+        'bmc_address': available_bm_nodes[bm_offset|int + nodeIdx].pm_addr,
+        'bmc_user': available_bm_nodes[bm_offset|int + nodeIdx].pm_user,
+        'bmc_password': available_bm_nodes[bm_offset|int + nodeIdx].pm_password,
         'install_disk': hw_install_disk[lab][node_rack ~ '-' ~ node_unit ~ '-' ~ node_hw] | default(hw_install_disk[lab][node_rack ~ '-' ~ node_hw]) | default(hw_install_disk[lab][node_hw]),
-        'mac_address': available_bm_nodes[bm_offset|int + nodeIdx].mac[ocloud_bm_network_interface_idx | int],
-        'ip_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + nodeIdx + 1),
-        'prefix_length': ocloud_bm_machine_network | ansible.utils.ipaddr('prefix'),
-        'dns_address': ocloud_bm_dns_address,
-        'default_gateway_address': ocloud_bm_default_gateway_address
+        'mac_address': available_bm_nodes[bm_offset|int + nodeIdx].mac[bm_network_interface_idx | int],
+        'ip_address': bm_machine_network | ansible.utils.nthhost((bm_node_ip_offset | int) + (bm_ip_offset | int) + nodeIdx + 1),
+        'prefix_length': bm_machine_network | ansible.utils.ipaddr('prefix'),
+        'gateway': bm_default_gateway_address,
+        'dns_address': bm_dns_address
       }
     ] }}"
   loop: "{{ range(0, _masters|int) | list }}"
   loop_control:
     loop_var: nodeIdx
   when: _masters|int == 1
+  no_log: true
   vars:
     node_short_name: "{{ available_bm_nodes[bm_offset|int + nodeIdx].name | split('.') | first | replace('mgmt-', '') }}"
     node_parts: "{{ node_short_name.split('-') }}"
@@ -65,21 +68,22 @@
       {
         'hostname': node_short_name,
         'role': 'master' if nodeIdx < _masters|int else 'worker',
-        'bmc_address': 'idrac-virtualmedia+https://' ~ available_bm_nodes[bm_offset|int + nodeIdx].pm_addr ~ '/redfish/v1/Systems/System.Embedded.1/',
-        'bmc_user': available_bm_nodes[bm_offset|int + nodeIdx].pm_user | b64encode,
-        'bmc_password': available_bm_nodes[bm_offset|int + nodeIdx].pm_password | b64encode,
+        'bmc_address': available_bm_nodes[bm_offset|int + nodeIdx].pm_addr,
+        'bmc_user': available_bm_nodes[bm_offset|int + nodeIdx].pm_user,
+        'bmc_password': available_bm_nodes[bm_offset|int + nodeIdx].pm_password,
         'install_disk': hw_install_disk[lab][node_rack ~ '-' ~ node_unit ~ '-' ~ node_hw] | default(hw_install_disk[lab][node_rack ~ '-' ~ node_hw]) | default(hw_install_disk[lab][node_hw]),
-        'mac_address': available_bm_nodes[bm_offset|int + nodeIdx].mac[ocloud_bm_network_interface_idx | int],
-        'ip_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + nodeIdx + 3),
-        'prefix_length': ocloud_bm_machine_network | ansible.utils.ipaddr('prefix'),
-        'dns_address': ocloud_bm_dns_address,
-        'default_gateway_address': ocloud_bm_default_gateway_address
+        'mac_address': available_bm_nodes[bm_offset|int + nodeIdx].mac[bm_network_interface_idx | int],
+        'ip_address': bm_machine_network | ansible.utils.nthhost((bm_node_ip_offset | int) + (bm_ip_offset | int) + nodeIdx + 3),
+        'prefix_length': bm_machine_network | ansible.utils.ipaddr('prefix'),
+        'gateway': bm_default_gateway_address,
+        'dns_address': bm_dns_address
       }
     ] }}"
   loop: "{{ range(0, _masters|int + _workers|int) | list }}"
   loop_control:
     loop_var: nodeIdx
   when: _masters|int > 1
+  no_log: true
   vars:
     node_short_name: "{{ available_bm_nodes[bm_offset|int + nodeIdx].name | split('.') | first | replace('mgmt-', '') }}"
     node_parts: "{{ node_short_name.split('-') }}"
@@ -87,60 +91,60 @@
     node_unit: "{{ node_parts[1] if node_parts | length > 1 else '' }}"
     node_hw: "{{ node_parts | last }}"
 
-- name: Append O-Cloud BM cluster data (SNO, no VIPs)
+- name: Append BM cluster data (SNO, no VIPs)
   set_fact:
-    ocloud_clusters: "{{ ocloud_clusters + [
+    _bm_clusters: "{{ _bm_clusters + [
       {
         'cluster_name': available_bm_nodes[bm_offset|int].name | split('.') | first,
         'profile': cluster_def.profile,
         'cluster_type': 'SNO',
         'topo_dir': 'sno',
-        'machine_network': ocloud_bm_machine_network,
+        'machine_network': bm_machine_network,
         'ntp_source': _bm_ntp_source,
         'masters': _masters|int,
         'workers': _workers|int,
-        'nodes': node_list,
-        'labels': cluster_def.labels | default({})
+        'labels': cluster_def.labels | default({}),
+        'nodes': node_list
       }
     ] }}"
   when: _masters|int == 1
 
-- name: Append O-Cloud BM cluster data (compact/3node, VIPs at +1/+2 before first master)
+- name: Append BM cluster data (compact/3node, VIPs at +1/+2 before first master)
   set_fact:
-    ocloud_clusters: "{{ ocloud_clusters + [
+    _bm_clusters: "{{ _bm_clusters + [
       {
         'cluster_name': 'compact-' ~ ('%05d' | format(_bm_compact_count|int + 1)),
         'profile': cluster_def.profile,
         'cluster_type': 'HighlyAvailable',
         'topo_dir': 'compact',
-        'machine_network': ocloud_bm_machine_network,
+        'machine_network': bm_machine_network,
         'ntp_source': _bm_ntp_source,
         'masters': _masters|int,
         'workers': _workers|int,
-        'api_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + 1),
-        'ingress_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + 2),
-        'nodes': node_list,
-        'labels': cluster_def.labels | default({})
+        'api_address': bm_machine_network | ansible.utils.nthhost((bm_node_ip_offset | int) + (bm_ip_offset | int) + 1),
+        'ingress_address': bm_machine_network | ansible.utils.nthhost((bm_node_ip_offset | int) + (bm_ip_offset | int) + 2),
+        'labels': cluster_def.labels | default({}),
+        'nodes': node_list
       }
     ] }}"
   when: _masters|int > 1 and _workers|int == 0
 
-- name: Append O-Cloud BM cluster data (standard, VIPs at +1/+2 before first master)
+- name: Append BM cluster data (standard, VIPs at +1/+2 before first master)
   set_fact:
-    ocloud_clusters: "{{ ocloud_clusters + [
+    _bm_clusters: "{{ _bm_clusters + [
       {
         'cluster_name': 'standard-' ~ ('%05d' | format(_bm_standard_count|int + 1)),
         'profile': cluster_def.profile,
         'cluster_type': 'HighlyAvailable',
         'topo_dir': 'standard',
-        'machine_network': ocloud_bm_machine_network,
+        'machine_network': bm_machine_network,
         'ntp_source': _bm_ntp_source,
         'masters': _masters|int,
         'workers': _workers|int,
-        'api_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + 1),
-        'ingress_address': ocloud_bm_machine_network | ansible.utils.nthhost((ocloud_bm_node_ip_offset | int) + (bm_ip_offset | int) + 2),
-        'nodes': node_list,
-        'labels': cluster_def.labels | default({})
+        'api_address': bm_machine_network | ansible.utils.nthhost((bm_node_ip_offset | int) + (bm_ip_offset | int) + 1),
+        'ingress_address': bm_machine_network | ansible.utils.nthhost((bm_node_ip_offset | int) + (bm_ip_offset | int) + 2),
+        'labels': cluster_def.labels | default({}),
+        'nodes': node_list
       }
     ] }}"
   when: _masters|int > 1 and _workers|int > 0

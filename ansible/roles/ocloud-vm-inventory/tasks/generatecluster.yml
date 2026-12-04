@@ -1,7 +1,7 @@
 ---
 # ocloud-vm-inventory generatecluster tasks
 #
-# Assembles cluster data for one ocloud_cluster_definitions entry.
+# Assembles cluster data for one cluster_definitions entry.
 # Masters derived from profile; VIPs computed only for multi-node.
 
 - name: Derive master and worker counts for {{ cluster_def.profile }}
