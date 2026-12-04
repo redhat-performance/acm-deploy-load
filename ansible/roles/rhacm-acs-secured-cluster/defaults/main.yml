@@ -1,6 +1,7 @@
 ---
 rhacm_acs_policy_namespace: open-cluster-management-policies
-rhacm_acs_policy_name: policy-rhacs-secured-cluster
+rhacm_acs_operator_policy_name: policy-rhacs-operator
+rhacm_acs_secured_cluster_policy_name: policy-rhacs-secured-cluster
 rhacm_acs_placement_rule_name: placement-rhacs-secured-cluster
 # Applied only to managed clusters listed in the inventory's managed_clusters
 # group; this prevents the hub and unrelated spokes from receiving RHACS.
@@ -14,7 +15,8 @@ roxctl_insecure: true
 rhacm_acs_central_endpoint: "{{ rox_central_address | regex_replace('^https?://', '') | regex_replace('/.*$', '') }}:443"
 rhacm_acs_namespace: stackrox
 rhacm_acs_secured_cluster_name: stackrox-secured-cluster-services
-rhacm_acs_operator_channel: stable
+rhacm_acs_operator_channel: rhacs-4.11 # or stable
+rhacm_acs_operator_patch_level: v4.11.4
 rhacm_acs_operator_source: redhat-operators-disconnected
 rhacm_acs_operator_source_namespace: openshift-marketplace
 # Retain the rendered policy.yaml and placement.yaml temporary directory for
