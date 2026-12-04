@@ -10,33 +10,34 @@ ocloud_clustertemplate_revision: v1
 # Directory on the bastion where generated manifests are written
 hv_vm_manifests_directory: /root/hv-vm
 
-# BM O-Cloud vars
-# Lab name — matches jetlag's lab var; used to look up the per-model AI root
-# disk in vars/lab.yml. Every selected bare-metal model must have an entry.
-lab: scalelab
-# Set ocp_inventory to a local path or quads URL to use BM nodes.
-# Leave unset (or None) to use VM nodes from the hv_vm inventory group instead.
-ocp_inventory:
-# Bearer token for QUADS 3+ authenticated downloads (leave empty for local file or unauthenticated URL)
+# BM inventory vars
+# Lab name — matches jetlag's lab variable
+lab:
+# Cloud name within the lab (Example: cloud17).
+cloud_name:
+# Bearer token for QUADS 3+ authenticated downloads
 quads_api_token: ''
+# Override ocp_inventory to a local path when not downloading from QUADS:
+# ocp_inventory: /path/to/cloud17_ocpinventory.json
 
 # Nodes to exclude beyond those auto-derived from the bastion and controlplane ansible groups
-ocloud_bm_extra_denylist_nodes: []
-
-# Network settings
-ocloud_bm_dns_address: 198.18.0.1
-ocloud_bm_default_gateway_address: 198.18.0.1
+bm_extra_denylist_nodes: []
 
 # Cluster network settings
-ocloud_bm_machine_network: 198.18.0.0/16
+bm_machine_network: 198.18.0.0/16
+
 # Number of host addresses to skip from network base before assigning IPs to spoke nodes
 # (must clear bastion and all hub controlplane addresses)
-ocloud_bm_node_ip_offset: 7
-
-ocloud_bm_ntp_source: clock.redhat.com
+bm_node_ip_offset: 7
 
 # Corresponds to the index of the ocp_inventory file mac address array, -1 selects last mac address
-ocloud_bm_network_interface_idx: 0
+bm_network_interface_idx: 0
+
+# Network settings
+bm_default_gateway_address: 198.18.0.1
+bm_dns_address: 198.18.0.1
+
+bm_ntp_source: clock.redhat.com
 
 # VM O-Cloud vars - None
 # VM network vars are determined by the hv_vm inventory group rather than this vars file.
@@ -53,21 +54,22 @@ ocloud_day0_hardware_profile: ""
 # Optional 'count: N' repeats a definition N times (default 1).
 # Optional 'labels: {}' adds extra ManagedCluster labels.
 
-# Cluster definitions (apply to both BM and VM inventory sources)
+# Cluster definitions — for the BM path, consumed by generate-bm-inventory.yml.
+# For the VM path, consumed by ocloud-manifests.yml directly.
 # Each profile listed here must also be enabled in ocloud_clustertemplate_profiles
 # (all.yml) so the corresponding ClusterTemplate exists before provisioning.
-ocloud_cluster_definitions:
+cluster_definitions:
 - profile: std-ran-du
   workers: 3
   labels: {}
 
 # 3-node compact cluster example:
-# ocloud_cluster_definitions:
+# cluster_definitions:
 # - profile: 3node-ran-du
 #   labels: {}
 
 # SNO cluster examples:
-# ocloud_cluster_definitions:
+# cluster_definitions:
 # - profile: sno-ran-du
 #   labels: {}
 # - profile: sno-ran-du
@@ -75,7 +77,7 @@ ocloud_cluster_definitions:
 #   labels: {}
 
 # Mixed topology example:
-# ocloud_cluster_definitions:
+# cluster_definitions:
 # - profile: std-ran-du
 #   workers: 3
 # - profile: 3node-ran-du

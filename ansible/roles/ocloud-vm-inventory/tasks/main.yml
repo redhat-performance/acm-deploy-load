@@ -8,7 +8,7 @@
 - name: Expand cluster definitions by count
   set_fact:
     _ocloud_expanded_defs: "{{ _ocloud_expanded_defs + ([cluster_def] * (cluster_def.count | default(1) | int)) }}"
-  loop: "{{ ocloud_cluster_definitions }}"
+  loop: "{{ cluster_definitions }}"
   loop_control:
     loop_var: cluster_def
 

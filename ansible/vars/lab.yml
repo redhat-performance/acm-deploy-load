@@ -2,8 +2,10 @@
 # Lab hardware data for bare metal operations
 # Paths sourced from jetlag's ansible/vars/lab.yml
 
-# Populate with lab in use
-lab: scalelab
+# QUADS server base URL per lab, used to derive the ocp_inventory download URL.
+quads_url:
+  scalelab: https://wiki.scalelab.redhat.com
+  performancelab: https://wiki.performancelab.redhat.com
 
 # Installation disk keyed by lab and hardware model.  IBI uses it when creating
 # the prep ISO; agent-based installs pass the same stable by-path value as an
