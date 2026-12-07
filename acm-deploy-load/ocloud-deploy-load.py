@@ -80,17 +80,17 @@ def run_analyzer(script, extra_args, report_dir, base_dir, dry_run):
     logger.error("{} returned rc: {}".format(script, result.returncode))
 
 
-def capture_hostfirmwarecomponents(report_dir, kubeconfig, dry_run):
-  """Store the BMH inspection-time firmware inventory before installs begin."""
+def capture_hostfirmwarecomponents(report_dir, kubeconfig, dry_run, phase):
+  """Store the HostFirmwareComponents inventory after a deployment phase."""
   ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
   output_file = os.path.join(
-      report_dir, "hostfirmwarecomponents-post-inspection-{}.json".format(ts))
+      report_dir, "hostfirmwarecomponents-post-{}-{}.json".format(phase, ts))
   cmd = ["oc", "--kubeconfig", kubeconfig, "get", "hostfirmwarecomponents",
          "-A", "-o", "json"]
-  logger.info("Capturing post-inspection HostFirmwareComponents: {}".format(output_file))
+  logger.info("Capturing post-{} HostFirmwareComponents: {}".format(phase, output_file))
   rc, output = command(cmd, dry_run, retries=3, no_log=True)
   if rc != 0:
-    logger.warning("Unable to capture post-inspection HostFirmwareComponents: rc={}".format(rc))
+    logger.warning("Unable to capture post-{} HostFirmwareComponents: rc={}".format(phase, rc))
     return
   if dry_run:
     return
@@ -472,7 +472,8 @@ def main():
     inspect_end_time = time.time()
 
     run_analyzer("analyze-baremetalhosts.py", [], report_dir, base_dir, cliargs.dry_run)
-    capture_hostfirmwarecomponents(report_dir, cliargs.kubeconfig, cliargs.dry_run)
+    capture_hostfirmwarecomponents(
+        report_dir, cliargs.kubeconfig, cliargs.dry_run, "inspection")
 
     if not cliargs.no_prometheus_analysis:
       launch_prometheus_analysis(report_dir, "phase2-inspection",
@@ -555,6 +556,8 @@ def main():
     install_end_time = time.time()
 
     run_analyzer("analyze-provisioningrequests.py", [], report_dir, base_dir, cliargs.dry_run)
+    capture_hostfirmwarecomponents(
+        report_dir, cliargs.kubeconfig, cliargs.dry_run, "install")
 
     if not cliargs.no_prometheus_analysis:
       launch_prometheus_analysis(report_dir, "phase3-install",
