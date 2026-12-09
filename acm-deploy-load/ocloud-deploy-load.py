@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import time
+import yaml
 
 from utils.analysis import launch_prometheus_analysis
 from utils.command import command
@@ -123,6 +124,37 @@ def wait_for_phase(monitor_data, phase, done_keys, target_count, wait_start, tim
             phase.capitalize(), remaining, str(timedelta(seconds=remaining))))
       log_monitor_data(monitor_data, round(time.time() - start_time))
       wait_logger = 0
+
+
+def classify_pr_files(pr_files, sno_template_name, dry_run):
+  """Classify PR manifest files as SNO (IBU-upgradeable) or MNO.
+
+  Returns dict with sno_uuids (set), sno_count, mno_count, total_nodes.
+  """
+  if dry_run:
+    sno_uuids = {"dry-run-uuid-{:05d}".format(i) for i in range(len(pr_files))}
+    return {"sno_uuids": sno_uuids, "sno_count": len(pr_files),
+            "mno_count": 0, "total_nodes": len(pr_files)}
+  sno_uuids = set()
+  sno_count = 0
+  mno_count = 0
+  total_nodes = 0
+  for path in pr_files:
+    with open(path) as f:
+      doc = yaml.safe_load(f)
+    pr_uuid = doc.get("metadata", {}).get("name", "")
+    template_name = doc.get("spec", {}).get("templateName", "")
+    node_groups = (doc.get("spec", {}).get("templateParameters", {})
+                      .get("clusterInstanceParameters", {})
+                      .get("nodeGroups", []))
+    total_nodes += sum(len(g.get("nodes", [])) for g in node_groups)
+    if template_name == sno_template_name:
+      sno_uuids.add(pr_uuid)
+      sno_count += 1
+    else:
+      mno_count += 1
+  return {"sno_uuids": sno_uuids, "sno_count": sno_count,
+          "mno_count": mno_count, "total_nodes": total_nodes}
 
 
 def main():
@@ -240,13 +272,39 @@ def main():
     ver_dashed = cliargs.upgrade_ocp_version.replace(".", "-")
     template_version = "v{}-{}-{}".format(ver_dashed, cliargs.method, cliargs.upgrade_revision)
 
+  # Early PR discovery so we can classify SNO vs MNO and gate the upgrade phase
+  all_pr_files = []
+  pr_classification = {"sno_uuids": set(), "sno_count": 0, "mno_count": 0, "total_nodes": 0}
+  if not cliargs.skip_install:
+    if cliargs.dry_run:
+      all_pr_files = ["dryrun-pr-{:05d}-provisioningrequest.yml".format(i) for i in range(5)]
+    else:
+      all_pr_files = sorted(glob.glob(
+          os.path.join(cliargs.provisioningrequest_manifests, "*-provisioningrequest.yml")))
+    if not cliargs.no_shuffle:
+      random.shuffle(all_pr_files)
+    logger.info("Discovered {} PR manifest files".format(len(all_pr_files)))
+    if not all_pr_files and not cliargs.dry_run:
+      logger.error("No PR manifest files found in {}".format(cliargs.provisioningrequest_manifests))
+      sys.exit(1)
+    pr_classification = classify_pr_files(all_pr_files, cliargs.clustertemplate_name, cliargs.dry_run)
+    logger.info("PR classification: {} SNO, {} MNO (total nodes: {})".format(
+        pr_classification["sno_count"], pr_classification["mno_count"],
+        pr_classification["total_nodes"]))
+
+  effective_skip_upgrade = cliargs.skip_upgrade or (
+      not cliargs.skip_install and pr_classification["sno_count"] == 0)
+  if effective_skip_upgrade and not cliargs.skip_upgrade and not cliargs.skip_install:
+    logger.info("All {} install target(s) are MNO (3node/standard); upgrade phase "
+                "auto-skipped (IBU unsupported).".format(pr_classification["mno_count"]))
+
   # Validate
   for name, val in [("--inspect-batch", cliargs.inspect_batch),
                     ("--install-batch", cliargs.install_batch),
                     ("--upgrade-batch", cliargs.upgrade_batch)]:
     if val < 1:
       parser.error("{} must be >= 1".format(name))
-  if not cliargs.skip_upgrade and not cliargs.upgrade_ocp_version:
+  if not effective_skip_upgrade and not cliargs.upgrade_ocp_version:
     logger.error("--upgrade-ocp-version is required when upgrade phase is not skipped")
     sys.exit(1)
 
@@ -294,12 +352,12 @@ def main():
     logger.info(" * Phase 3 (Install): batch={}, interval={}s, timeout={}s".format(
         cliargs.install_batch, cliargs.install_interval, cliargs.install_timeout))
     logger.info("   * PR manifests: {}".format(cliargs.provisioningrequest_manifests))
-    if not cliargs.skip_upgrade:
+    if not effective_skip_upgrade:
       logger.info("   * Post-install cooldown: {}s :: {}".format(
           cliargs.install_cooldown, str(timedelta(seconds=cliargs.install_cooldown))))
   else:
     logger.info(" * Phase 3 (Install): SKIPPED")
-  if not cliargs.skip_upgrade:
+  if not effective_skip_upgrade:
     logger.info(" * Phase 4 (Upgrade): batch={}, interval={}s, timeout={}s".format(
         cliargs.upgrade_batch, cliargs.upgrade_interval, cliargs.upgrade_timeout))
     logger.info("   * templateVersion: {}".format(template_version))
@@ -328,20 +386,6 @@ def main():
     logger.info("Discovered {} BMH manifest files".format(len(all_bmh_files)))
     if not all_bmh_files and not cliargs.dry_run:
       logger.error("No BMH manifest files found in {}".format(cliargs.baremetalhost_manifests))
-      sys.exit(1)
-
-  all_pr_files = []
-  if not cliargs.skip_install:
-    if cliargs.dry_run:
-      all_pr_files = ["dryrun-pr-{:05d}-provisioningrequest.yml".format(i) for i in range(5)]
-    else:
-      all_pr_files = sorted(glob.glob(
-          os.path.join(cliargs.provisioningrequest_manifests, "*-provisioningrequest.yml")))
-    if not cliargs.no_shuffle:
-      random.shuffle(all_pr_files)
-    logger.info("Discovered {} PR manifest files".format(len(all_pr_files)))
-    if not all_pr_files and not cliargs.dry_run:
-      logger.error("No PR manifest files found in {}".format(cliargs.provisioningrequest_manifests))
       sys.exit(1)
 
   os.makedirs(base_dir_results, exist_ok=True)
@@ -509,11 +553,12 @@ def main():
 
     if cliargs.skip_inspection:
       bmh_available = monitor_data["bmh_available"]
-      if bmh_available < len(all_pr_files):
-        logger.warning("BMH available ({}) < PR count ({}); some installs may not find an inspected host".format(
-            bmh_available, len(all_pr_files)))
+      total_nodes_needed = pr_classification["total_nodes"]
+      if bmh_available < total_nodes_needed:
+        logger.warning("BMH available ({}) < total nodes required ({}); some installs may not find an inspected host".format(
+            bmh_available, total_nodes_needed))
       else:
-        logger.info("BMH available: {} (>= {} PRs to apply)".format(bmh_available, len(all_pr_files)))
+        logger.info("BMH available: {} (>= {} total nodes to provision)".format(bmh_available, total_nodes_needed))
 
     install_start_time = time.time()
 
@@ -563,7 +608,7 @@ def main():
       launch_prometheus_analysis(report_dir, "phase3-install",
           install_start_time, install_end_time, cliargs.kubeconfig, base_dir)
 
-    if not cliargs.skip_upgrade and cliargs.install_cooldown > 0:
+    if not effective_skip_upgrade and cliargs.install_cooldown > 0:
       logger.info("Post-install cooldown: {}s :: {}".format(
           cliargs.install_cooldown, str(timedelta(seconds=cliargs.install_cooldown))))
       remaining = cliargs.install_cooldown
@@ -591,11 +636,18 @@ def main():
             spec_name = item.get("spec", {}).get("name", "unknown")
             logger.warning("PR not in upgrade list (ConfigurationApplied not True): {} ({})".format(
                 name, spec_name))
-        logger.info("PRs with ConfigurationApplied=True: {}".format(len(installed_pr_uuids)))
+        mno_excluded = [u for u in installed_pr_uuids
+                        if u not in pr_classification["sno_uuids"]]
+        if mno_excluded:
+          logger.info("Excluding {} MNO PR(s) from upgrade list".format(len(mno_excluded)))
+        installed_pr_uuids = [u for u in installed_pr_uuids
+                              if u in pr_classification["sno_uuids"]]
+        logger.info("PRs with ConfigurationApplied=True (SNO, upgrade-eligible): {}".format(
+            len(installed_pr_uuids)))
         if len(installed_pr_uuids) != total_prs_installed:
           logger.warning(
               "Upgrade list count ({}) differs from monitor install count ({}); "
-              "{} PR(s) may have flapped".format(
+              "{} PR(s) may have flapped or are MNO".format(
                   len(installed_pr_uuids), total_prs_installed,
                   total_prs_installed - len(installed_pr_uuids)))
       except json.decoder.JSONDecodeError:
@@ -612,7 +664,7 @@ def main():
   upgrade_start_time = install_end_time
   upgrade_end_time = upgrade_start_time
 
-  if not cliargs.skip_upgrade:
+  if not effective_skip_upgrade:
     phase_break()
     logger.info("Phase 4: IBU Upgrade (templateVersion: {}) - {}".format(
         template_version, int(time.time() * 1000)))
@@ -623,7 +675,7 @@ def main():
     if cliargs.dry_run:
       installed_pr_uuids = ["dry-run-uuid-{:05d}".format(i) for i in range(5)]
     elif cliargs.skip_install:
-      # Upgrade-only mode: phase 3 did not run, query live
+      # Upgrade-only mode: phase 3 did not run, query live (SNO PRs only)
       rc, output = command(
           ["oc", "--kubeconfig", cliargs.kubeconfig,
            "get", "provisioningrequests.clcm.openshift.io", "-o", "json"],
@@ -635,7 +687,8 @@ def main():
             conditions = item.get("status", {}).get("conditions", [])
             if any(c.get("type") == "ConfigurationApplied" and c.get("status") == "True"
                    for c in conditions):
-              installed_pr_uuids.append(item["metadata"]["name"])
+              if item.get("spec", {}).get("templateName", "") == cliargs.clustertemplate_name:
+                installed_pr_uuids.append(item["metadata"]["name"])
         except json.decoder.JSONDecodeError:
           logger.error("Failed to parse live PR data for upgrade")
 
@@ -735,7 +788,7 @@ def main():
   if not cliargs.skip_install:
     phases_list.append({"num": "3", "label": "Install",
                         "start": _ts(install_start_time), "end": _ts(install_end_time)})
-  if not cliargs.skip_upgrade:
+  if not effective_skip_upgrade:
     phases_list.append({"num": "4", "label": "Upgrade",
                         "start": _ts(upgrade_start_time), "end": _ts(upgrade_end_time)})
   phases_list.append({"num": "5", "label": "Soak Baseline",
@@ -751,7 +804,7 @@ def main():
       install_start_time, install_end_time,
       upgrade_start_time, upgrade_end_time,
       soak_start_time,
-      cliargs.skip_inspection, cliargs.skip_install, cliargs.skip_upgrade,
+      cliargs.skip_inspection, cliargs.skip_install, effective_skip_upgrade,
       total_hosts_committed, total_hosts_inspected, total_hosts_inspect_failed,
       monitor_data["pr_applied"], total_prs_installed, total_prs_install_failed, total_prs_install_not_completed,
       monitor_data["pr_patched"], total_prs_upgraded, total_prs_upgrade_failed, total_prs_upgrade_not_completed,
