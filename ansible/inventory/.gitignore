@@ -1,3 +1,6 @@
 # Ignore local copies of an inventory
 *.local
+*.local.*
+*-adl.yml
+*-adl.yml.*
 hosts

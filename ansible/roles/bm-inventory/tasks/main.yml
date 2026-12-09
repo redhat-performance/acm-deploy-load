@@ -1,0 +1,155 @@
+---
+# bm-inventory tasks
+#
+# Reads an ocp_inventory JSON (local file or quads URL), filters machines
+# already used by the bastion and hub control-plane, assigns remaining
+# machines to clusters per cluster_definitions, and writes a YAML Ansible
+# inventory file to ansible/inventory/<cloud_name>-adl.yml.
+#
+
+- name: Download {{ ocp_inventory }}
+  uri:
+    url: "{{ ocp_inventory }}"
+    return_content: true
+    validate_certs: false
+    headers: "{{ {'Authorization': 'Bearer ' + quads_api_token} if quads_api_token | default('') | length > 0 else {} }}"
+  register: _ocpinventory_result
+  when: '"http" in ocp_inventory'
+  no_log: true
+
+- name: Load {{ ocp_inventory }}
+  set_fact:
+    _ocpinventory_result:
+      json: "{{ lookup('file', ocp_inventory) | from_json }}"
+  when: '"http" not in ocp_inventory'
+  no_log: true
+
+- name: Build denylist from exclude_groups
+  set_fact:
+    _auto_denylist: >-
+      {{
+        exclude_groups
+        | map('extract', groups, [])
+        | flatten
+        | map('extract', hostvars, 'bmc_address')
+        | select
+        | list
+      }}
+
+- name: Merge auto denylist with extra denylist nodes
+  set_fact:
+    _bm_denylist: "{{ (_auto_denylist + bm_extra_denylist_nodes) | unique }}"
+
+- name: Derive NTP source from bastion lab_ip when bm_ntp_source not set
+  set_fact:
+    _bm_ntp_source: >-
+      {{
+        bm_ntp_source
+        if bm_ntp_source | length > 0
+        else hostvars[groups['bastion'][0]]['lab_ip']
+      }}
+
+- name: Filter available BM nodes (remove denylist)
+  set_fact:
+    available_bm_nodes: >-
+      {{
+        _ocpinventory_result.json.nodes
+        | rejectattr('pm_addr', 'in', _bm_denylist)
+        | list
+      }}
+  no_log: true
+
+- name: Report node counts
+  debug:
+    msg: >-
+      ocp_inventory total={{ _ocpinventory_result.json.nodes | length }},
+      denied={{ _bm_denylist | length }},
+      available={{ available_bm_nodes | length }}
+
+- name: Assert each available bare-metal node has an installation disk mapping
+  ansible.builtin.assert:
+    that:
+      - hw_install_disk[lab] is defined
+      - >-
+        (node_rack ~ '-' ~ node_unit ~ '-' ~ node_hw) in hw_install_disk[lab] or
+        (node_rack ~ '-' ~ node_hw) in hw_install_disk[lab] or
+        node_hw in hw_install_disk[lab]
+    fail_msg: >-
+      No hw_install_disk entry for {{ item.name }} in lab {{ lab }}. Add the
+      node model's stable /dev/disk/by-path value to ansible/vars/lab.yml
+      before generating the inventory.
+  loop: "{{ available_bm_nodes }}"
+  no_log: true
+  vars:
+    node_short_name: "{{ item.name | split('.') | first | replace('mgmt-', '') }}"
+    node_parts: "{{ node_short_name.split('-') }}"
+    node_rack: "{{ node_parts[0] }}"
+    node_unit: "{{ node_parts[1] if node_parts | length > 1 else '' }}"
+    node_hw: "{{ node_parts | last }}"
+
+- name: Initialize BM cluster list and counters
+  set_fact:
+    _bm_clusters: []
+    bm_offset: 0
+    bm_ip_offset: 0
+    _bm_compact_count: 0
+    _bm_standard_count: 0
+
+- name: Initialize expanded cluster definitions
+  set_fact:
+    _bm_expanded_defs: []
+
+- name: Expand cluster definitions by count
+  set_fact:
+    _bm_expanded_defs: "{{ _bm_expanded_defs + ([cluster_def] * (cluster_def.count | default(1) | int)) }}"
+  loop: "{{ cluster_definitions }}"
+  loop_control:
+    loop_var: cluster_def
+
+- name: Generate each BM cluster definition
+  include_tasks: generatecluster.yml
+  loop: "{{ _bm_expanded_defs }}"
+  loop_control:
+    loop_var: cluster_def
+    index_var: cluster_index
+
+- name: Enrich available nodes with derived fields for machines group
+  set_fact:
+    _bm_enriched_nodes: "{{ _bm_enriched_nodes | default([]) + [
+      {
+        'short_name': node_short_name,
+        'pm_addr': item.pm_addr,
+        'pm_user': item.pm_user,
+        'pm_password': item.pm_password,
+        'mac_address': item.mac[bm_network_interface_idx | int],
+        'install_disk': hw_install_disk[lab][node_rack ~ '-' ~ node_unit ~ '-' ~ node_hw] | default(hw_install_disk[lab][node_rack ~ '-' ~ node_hw]) | default(hw_install_disk[lab][node_hw]),
+        'model': node_hw,
+        'rack': node_rack,
+        'unit': node_unit
+      }
+    ] }}"
+  loop: "{{ available_bm_nodes }}"
+  no_log: true
+  vars:
+    node_short_name: "{{ item.name | split('.') | first | replace('mgmt-', '') }}"
+    node_parts: "{{ node_short_name.split('-') }}"
+    node_rack: "{{ node_parts[0] }}"
+    node_unit: "{{ node_parts[1] if node_parts | length > 1 else '' }}"
+    node_hw: "{{ node_parts | last }}"
+
+- name: Write generated inventory to {{ playbook_dir }}/inventory/{{ cloud_name }}-adl.yml
+  ansible.builtin.template:
+    src: inventory.yml.j2
+    dest: "{{ playbook_dir }}/inventory/{{ cloud_name }}-adl.yml"
+    mode: '0600'
+    backup: true
+  no_log: true
+
+- name: Report generated inventory
+  debug:
+    msg: >-
+      Generated {{ playbook_dir }}/inventory/{{ cloud_name }}-adl.yml:
+      machines={{ _bm_enriched_nodes | length }},
+      sno={{ _bm_clusters | selectattr('topo_dir', 'equalto', 'sno') | list | length }},
+      compact={{ _bm_clusters | selectattr('topo_dir', 'equalto', 'compact') | list | length }},
+      standard={{ _bm_clusters | selectattr('topo_dir', 'equalto', 'standard') | list | length }}

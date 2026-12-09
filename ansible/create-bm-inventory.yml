@@ -1,0 +1,25 @@
+---
+# Playbook to create a bare-metal Ansible inventory file for acm-deploy-load
+#
+# Reads ocp_inventory (a QUADS ocpinventory.json at a local path or quads URL),
+# filters machines already used by the bastion and hub control-plane, assigns
+# the remainder to cluster groups per cluster_definitions, and writes a YAML
+# inventory file to ansible/inventory/cloud17-adl.yml. (cloud17 is an example)
+#
+# Run as:
+#   ansible-playbook -i ../jetlag/ansible/inventory/cloud17.local ansible/create-bm-inventory.yml
+#
+# Then use the generated file for subsequent playbooks:
+#   ansible-playbook -i ansible/inventory/cloud17-adl.yml ansible/ocloud-manifests.yml
+#   ansible-playbook -i ansible/inventory/cloud17-adl.yml ansible/ibi-prepare-bm-snos.yml
+
+- name: Create bare-metal inventory file
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+  - vars/lab.yml
+  - vars/all.yml
+  - vars/ocloud.yml
+  roles:
+  - bm-inventory
