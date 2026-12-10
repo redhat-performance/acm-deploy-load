@@ -10,6 +10,7 @@
   vars:
     rox_api_token: "{{ lookup('env', 'ROX_API_TOKEN') }}"
     rox_central_address: "{{ lookup('env', 'ROX_CENTRAL_ADDRESS') }}"
+    acs_delegated_source_registry: "{{ ansible_host | default(inventory_hostname) }}"
   roles:
     - role: rhacm-acs-central
       tags: [rhacm-acs-central]
