@@ -13,7 +13,15 @@ rox_crs_secret_name: admin-crs
 roxctl_insecure: true
 # Configure Central to delegate scans for this registry to secured clusters.
 setup_delegated_scan: false
-acs_delegated_source_registry: ""
+acs_delegated_scan_source_registry: ""
+# Set false to configure delegated scanning without creating the Docker registry
+# integration in ACS Central.
+setup_acs_docker_registry: true
+acs_docker_registry_integration_name: delegated-source-registry
+acs_docker_registry_endpoint: ""
+acs_docker_registry_username: ""
+acs_docker_registry_password: ""
+acs_docker_registry_insecure: true
 # Override this for a non-default Central gRPC endpoint.
 rhacm_acs_central_endpoint: "{{ rox_central_address | regex_replace('^https?://', '') | regex_replace('/.*$', '') }}:443"
 rhacm_acs_namespace: stackrox
