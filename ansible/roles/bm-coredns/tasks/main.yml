@@ -1,0 +1,23 @@
+---
+# Write the spoke CoreDNS drop-in on the bastion from the sno/compact/standard
+# groups of the generated bare-metal inventory. Uses the CoreDNS template plugin,
+# not a hosts block, since jetlag's server block already has one. Always restarts
+# coredns so the records take effect.
+
+- name: Ensure coredns drop-in directory exists
+  ansible.builtin.file:
+    path: "{{ bm_coredns_dropin_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Write spoke DNS drop-in
+  ansible.builtin.template:
+    src: acm-deploy-load-spokes.conf.j2
+    dest: "{{ bm_coredns_dropin_dir }}/{{ bm_coredns_dropin_file }}"
+    mode: '0644'
+    backup: true
+
+- name: Restart coredns
+  ansible.builtin.systemd:
+    name: coredns
+    state: restarted
