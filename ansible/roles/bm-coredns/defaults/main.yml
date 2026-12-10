@@ -1,0 +1,15 @@
+---
+# bm-coredns default vars
+#
+# Records are served under ocloud_base_domain (the spoke manifests' baseDomain),
+# so the role reads that var directly rather than defining its own.
+
+# Also emit a per-node <node>.<domain> A/AAAA record for each cluster node.
+bm_coredns_node_records_enabled: true
+
+# Drop-in location (jetlag imports /etc/coredns/conf.d/*.conf).
+bm_coredns_dropin_dir: /etc/coredns/conf.d
+bm_coredns_dropin_file: acm-deploy-load-spokes.conf
+
+# TTL (seconds) for generated records.
+bm_coredns_record_ttl: 60

@@ -39,3 +39,7 @@
     when: '"hv_vm" in groups'
   - role: ocloud-create-manifests
     when: ocloud_clusters | length > 0
+  # Bare-metal spokes need bastion DNS records jetlag has no knowledge of; the VM
+  # path already has them from jetlag's bastion-coredns role.
+  - role: bm-coredns
+    when: '"hv_vm" not in groups'

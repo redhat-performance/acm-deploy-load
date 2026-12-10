@@ -80,6 +80,7 @@ Key vars in `ansible/vars/all.yml`:
 rhacm_disconnected_registry:         # disconnected registry hostname; leave blank for connected
 cluster_image_set: openshift-4.22.1  # target OCP version; drives ClusterTemplate version in manifests
 seed_image_version: 4.22.0           # OCP version for IBI ISO naming and seed image (IBI path only)
+ocloud_base_domain: example.lab.redhat.com  # spoke cluster base domain; bastion DNS is served for it
 ```
 
 `cluster_image_set` sets the OCP version referenced in each ProvisioningRequest's ClusterTemplate.
@@ -87,6 +88,12 @@ The derived `ocloud_clustertemplate_version` converts `openshift-4.22.1` to `v4-
 vars to the version installed on your seed cluster. For disconnected environments, set
 `rhacm_disconnected_registry` to your bastion registry hostname so manifests reference the correct
 image source.
+
+`ocloud_base_domain` is the base domain baked into every spoke cluster's manifests, so each
+cluster is reached at `api.<cluster>.<ocloud_base_domain>` and `*.apps.<cluster>.<ocloud_base_domain>`.
+On the BM path, `ocloud-manifests.yml` writes matching CoreDNS records on the bastion for this
+domain (see [BM Step 3](#bm-step-3-create-o-cloud-manifests)), so it must be set correctly for the
+spokes to resolve and install.
 
 Key vars in `ansible/vars/ocloud.yml`:
 
@@ -139,6 +146,13 @@ assembles `ocloud_clusters` in the shape required by `ocloud-create-manifests`.
 ansible-playbook -i ansible/inventory/cloud17-adl.yml \
   ansible/ocloud-manifests.yml
 ```
+
+On the BM path this playbook also runs the `bm-coredns` role, which writes a CoreDNS drop-in on
+the bastion (`/etc/coredns/conf.d/acm-deploy-load-spokes.conf`) with `api.<cluster>`,
+`*.apps.<cluster>`, and per-node records under `ocloud_base_domain` for the `sno`/`compact`/`standard`
+groups, then restarts coredns. jetlag's bastion CoreDNS has no knowledge of these spokes, so without
+these records the clusters do not resolve. (The VM path already has records from jetlag, so
+`bm-coredns` is skipped there.)
 
 Manifests are written to `/root/hv-vm/` on the bastion (controlled by `hv_vm_manifests_directory`):
 
@@ -196,8 +210,12 @@ Key vars in `ansible/vars/all.yml` (same as BM path):
 rhacm_disconnected_registry:         # disconnected registry hostname; leave blank for connected
 cluster_image_set: openshift-4.22.1  # target OCP version; drives ClusterTemplate version in manifests
 seed_image_version: 4.22.0           # OCP version for IBI ISO naming and seed image (IBI path only)
+ocloud_base_domain: example.lab.redhat.com  # spoke cluster base domain
 ibi_config_nic_interface: enp1s0     # NIC used in IBI prep ISO; defaults to enp1s0 (IBI path only)
 ```
+
+On the VM path, bastion DNS for the spokes is provided by jetlag's CoreDNS, so `ocloud_base_domain`
+must match the `base_dns_name` jetlag was configured with.
 
 `ibi_config_nic_interface` controls the NIC configured in the IBI prep ISO for network bring-up.
 Set it only when the VM NIC for IBI prep differs from the default `enp1s0`. It is separate from

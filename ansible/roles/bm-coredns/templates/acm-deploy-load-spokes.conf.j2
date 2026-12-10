@@ -1,0 +1,54 @@
+### Managed by the acm-deploy-load bm-coredns role. Do not edit by hand.
+# Spoke DNS records under {{ ocloud_base_domain }}, from the sno/compact/standard
+# groups of the generated bare-metal inventory.
+{% set domain = ocloud_base_domain %}
+{% set domain_re = domain | replace('.', '\\.') %}
+{% set ttl = bm_coredns_record_ttl %}
+{#- Emit an A/AAAA answer for the record's family plus a NODATA block for the other. -#}
+{% macro emit(match_re, ip) %}
+{% if (ip | ansible.utils.ipaddr('version')) == 4 %}
+template IN A {{ domain }} {
+    match {{ match_re }}
+    answer "{% raw %}{{ .Name }}{% endraw %} {{ ttl }} IN {% raw %}{{ .Type }}{% endraw %} {{ ip }}"
+    fallthrough
+}
+template IN AAAA {{ domain }} {
+    match {{ match_re }}
+    rcode NOERROR
+    fallthrough
+}
+{% else %}
+template IN AAAA {{ domain }} {
+    match {{ match_re }}
+    answer "{% raw %}{{ .Name }}{% endraw %} {{ ttl }} IN {% raw %}{{ .Type }}{% endraw %} {{ ip }}"
+    fallthrough
+}
+template IN A {{ domain }} {
+    match {{ match_re }}
+    rcode NOERROR
+    fallthrough
+}
+{% endif %}
+{% endmacro %}
+{#- SNO: one host is its own cluster, api and *.apps both resolve to the node. -#}
+{% for host in groups['sno'] | default([]) | sort %}
+{%   set h = hostvars[host] %}
+# ==== {{ h.cluster_name }} (SNO -> {{ h.ip_address }}) ====
+{{ emit('^api\\.' ~ h.cluster_name ~ '\\.' ~ domain_re ~ '\\.$', h.ip_address) }}
+{{ emit('.*\\.apps\\.' ~ h.cluster_name ~ '\\.' ~ domain_re ~ '\\.', h.ip_address) }}
+{%   if bm_coredns_node_records_enabled | bool %}
+{{ emit('^' ~ host ~ '\\.' ~ domain_re ~ '\\.$', h.ip_address) }}
+{%   endif %}
+{% endfor %}
+{#- compact/standard: one child group per cluster, api/*.apps resolve to the VIPs. -#}
+{% for grp in groups.keys() | select('match', '^(compact|standard)-') | sort %}
+{%   set h = hostvars[groups[grp][0]] %}
+# ==== {{ h.cluster_name }} (api -> {{ h.api_address }}, *.apps -> {{ h.ingress_address }}) ====
+{{ emit('^api\\.' ~ h.cluster_name ~ '\\.' ~ domain_re ~ '\\.$', h.api_address) }}
+{{ emit('.*\\.apps\\.' ~ h.cluster_name ~ '\\.' ~ domain_re ~ '\\.', h.ingress_address) }}
+{%   if bm_coredns_node_records_enabled | bool %}
+{%     for host in groups[grp] | sort %}
+{{ emit('^' ~ host ~ '\\.' ~ domain_re ~ '\\.$', hostvars[host].ip_address) }}
+{%     endfor %}
+{%   endif %}
+{% endfor %}
