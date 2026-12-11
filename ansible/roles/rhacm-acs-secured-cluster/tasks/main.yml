@@ -19,6 +19,67 @@
           - rhacm_acs_roxctl_check.rc == 0
         fail_msg: ROX_API_TOKEN, ROX_CENTRAL_ADDRESS, a valid Central endpoint, and roxctl in PATH are required.
 
+- name: Validate delegated image scanning configuration
+  ansible.builtin.assert:
+    that:
+      - acs_delegated_scan_source_registry | length > 0
+    fail_msg: acs_delegated_scan_source_registry must be set when setup_delegated_scan=true.
+  when: setup_delegated_scan | bool
+
+- name: Validate delegated source registry integration configuration
+  ansible.builtin.assert:
+    that:
+      - acs_docker_registry_endpoint | length > 0
+      - acs_docker_registry_username | length > 0
+      - acs_docker_registry_password | length > 0
+    fail_msg: >-
+      acs_docker_registry_endpoint, acs_docker_registry_username, and
+      acs_docker_registry_password must be set when setup_acs_docker_registry=true.
+  when:
+    - setup_delegated_scan | bool
+    - setup_acs_docker_registry | bool
+
+- name: Configure delegated image scanning in ACS Central
+  ansible.builtin.uri:
+    url: "{{ rox_central_address }}/v1/delegatedregistryconfig"
+    method: PUT
+    headers:
+      Authorization: "Bearer {{ rox_api_token }}"
+    body_format: json
+    body:
+      enabledFor: SPECIFIC
+      registries:
+        - path: "{{ acs_delegated_scan_source_registry }}"
+    status_code: 200
+    validate_certs: "{{ not (roxctl_insecure | bool) }}"
+  when: setup_delegated_scan | bool
+  no_log: true
+
+- name: Configure Generic Docker registry integration in ACS Central
+  ansible.builtin.uri:
+    url: "{{ rox_central_address }}/v1/imageintegrations"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ rox_api_token }}"
+    body_format: json
+    body:
+      name: "{{ acs_docker_registry_integration_name }}"
+      type: docker
+      categories:
+        - REGISTRY
+      docker:
+        endpoint: "{{ acs_docker_registry_endpoint }}"
+        username: "{{ acs_docker_registry_username }}"
+        password: "{{ acs_docker_registry_password }}"
+        insecure: "{{ acs_docker_registry_insecure | bool }}"
+      skipTestIntegration: true
+    status_code: [200, 201]
+    validate_certs: "{{ not (roxctl_insecure | bool) }}"
+  when:
+    - setup_delegated_scan | bool
+    - setup_acs_docker_registry | bool
+  no_log: true
+
 - name: Read cached cluster registration secret from the hub
   ansible.builtin.shell: |
     KUBECONFIG={{ hub_cluster_kubeconfig }} oc get secret {{ rox_crs_secret_name }} -n {{ rhacm_acs_policy_namespace }} \

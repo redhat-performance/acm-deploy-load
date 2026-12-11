@@ -73,6 +73,7 @@ Then follow the quickstart guides in [Documentation](#documentation) to set up a
 | [Deploy O-Cloud Manager](docs/deploy-ocloud-manager.md) | Deploy O-Cloud Manager Operator with ACM |
 | [O-Cloud Inventory Guide](docs/ocloud-inventory-guide.md) | Generate BM/VM inventory files, create O-Cloud manifests, and prepare SNOs for IBI |
 | [O-Cloud Manager IBU Upgrade](docs/ocloud-ibu-upgrade.md) | Upgrade O-Cloud-managed SNOs via ProvisioningRequests |
+| [ACS Prometheus Analysis](docs/analyze-prometheus-for-acs.md) | Analyze ACS resource consumption on the hub and secured managed clusters |
 | [ZTP DU Profile Setup](docs/ztp-du-profile-setup.md) | DU profile policy configuration — PolicyGenerator vs PolicyGenTemplate, variables reference |
 
 ## Workload Scripts

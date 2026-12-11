@@ -1,6 +1,7 @@
 ---
 rhacm_acs_policy_namespace: open-cluster-management-policies
-rhacm_acs_policy_name: policy-rhacs-secured-cluster
+rhacm_acs_operator_policy_name: policy-rhacs-operator
+rhacm_acs_secured_cluster_policy_name: policy-rhacs-secured-cluster
 rhacm_acs_placement_rule_name: placement-rhacs-secured-cluster
 # Applied only to managed clusters listed in the inventory's managed_clusters
 # group; this prevents the hub and unrelated spokes from receiving RHACS.
@@ -10,11 +11,23 @@ rox_central_address: ""
 rox_crs_valid_for: "720h"
 rox_crs_secret_name: admin-crs
 roxctl_insecure: true
+# Configure Central to delegate scans for this registry to secured clusters.
+setup_delegated_scan: false
+acs_delegated_scan_source_registry: ""
+# Set false to configure delegated scanning without creating the Docker registry
+# integration in ACS Central.
+setup_acs_docker_registry: true
+acs_docker_registry_integration_name: delegated-source-registry
+acs_docker_registry_endpoint: ""
+acs_docker_registry_username: ""
+acs_docker_registry_password: ""
+acs_docker_registry_insecure: true
 # Override this for a non-default Central gRPC endpoint.
 rhacm_acs_central_endpoint: "{{ rox_central_address | regex_replace('^https?://', '') | regex_replace('/.*$', '') }}:443"
 rhacm_acs_namespace: stackrox
 rhacm_acs_secured_cluster_name: stackrox-secured-cluster-services
-rhacm_acs_operator_channel: stable
+rhacm_acs_operator_channel: rhacs-4.11 # or stable
+rhacm_acs_operator_patch_level: v4.11.4
 rhacm_acs_operator_source: redhat-operators-disconnected
 rhacm_acs_operator_source_namespace: openshift-marketplace
 # Retain the rendered policy.yaml and placement.yaml temporary directory for
