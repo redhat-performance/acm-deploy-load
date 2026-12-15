@@ -365,21 +365,24 @@ def generate_ocloud_deploy_load_report(
 
   if not skip_upgrade:
     overall_success = total_prs_upgraded
-    overall_failed = total_prs_upgrade_failed
+    overall_denominator = total_prs_patched
+    overall_denom_label = "PRs Patched"
     overall_label = "UpgradeCompleted"
   elif not skip_install:
     overall_success = total_prs_installed
-    overall_failed = total_prs_install_failed
+    overall_denominator = total_prs_applied
+    overall_denom_label = "PRs Applied"
     overall_label = "ConfigurationApplied"
   else:
     overall_success = total_hosts_inspected
-    overall_failed = total_hosts_inspect_failed
+    overall_denominator = total_hosts_committed
+    overall_denom_label = "Committed"
     overall_label = "Inspected"
   overall_success_pct = 0
   overall_failed_pct = 0
-  if total_hosts_committed > 0:
-    overall_success_pct = round((overall_success / total_hosts_committed) * 100, 1)
-    overall_failed_pct = round((overall_failed / total_hosts_committed) * 100, 1)
+  if overall_denominator > 0:
+    overall_success_pct = round((overall_success / overall_denominator) * 100, 1)
+    overall_failed_pct = round(((overall_denominator - overall_success) / overall_denominator) * 100, 1)
 
   with open("{}/report.txt".format(report_dir), "w") as report:
     phase_break(True, report)
@@ -419,8 +422,8 @@ def generate_ocloud_deploy_load_report(
       log_write(report, " * Upgrade success percent: {}%".format(upgrade_success_pct))
       log_write(report, " * Upgrade templateVersion: {}".format(template_version))
     log_write(report, "Overall Results")
-    log_write(report, " * Overall Success ({} / Committed): {} / {}".format(
-        overall_label, overall_success, total_hosts_committed))
+    log_write(report, " * Overall Success ({} / {}): {} / {}".format(
+        overall_label, overall_denom_label, overall_success, overall_denominator))
     log_write(report, " * Overall Success Percent: {}%".format(overall_success_pct))
     log_write(report, " * Overall Failed Percent: {}%".format(overall_failed_pct))
     log_write(report, "Workload Parameters")
