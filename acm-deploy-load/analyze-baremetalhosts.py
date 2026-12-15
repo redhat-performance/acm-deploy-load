@@ -88,6 +88,83 @@ def main():
   with open(raw_data_file, "r") as bmh_file_data:
     bmh_data = json.load(bmh_file_data)
 
+  hfs_data = {"items": []}
+  hfc_data = {"items": []}
+  # Prefer post-install snapshots captured by ocloud-deploy-load.py at the phase boundary
+  # between install and IBU upgrade; a live fetch post-IBU may have stale timestamps if
+  # Ironic re-applied the hardware profile during the upgrade.
+  hfs_post_install = sorted([f.path for f in os.scandir(cliargs.results_directory)
+                              if f.is_file() and f.name.startswith("hostfirmwaresettings-post-install-")
+                              and f.name.endswith(".json")])
+  hfc_post_install = sorted([f.path for f in os.scandir(cliargs.results_directory)
+                              if f.is_file() and f.name.startswith("hostfirmwarecomponents-post-install-")
+                              and f.name.endswith(".json")])
+  if hfs_post_install:
+    logger.info("Reading HFS data from post-install snapshot: {}".format(hfs_post_install[-1]))
+    with open(hfs_post_install[-1]) as f:
+      hfs_data = json.load(f)
+  if hfc_post_install:
+    logger.info("Reading HFC data from post-install snapshot: {}".format(hfc_post_install[-1]))
+    with open(hfc_post_install[-1]) as f:
+      hfc_data = json.load(f)
+  if not hfs_post_install or not hfc_post_install:
+    if cliargs.offline_process:
+      if not hfs_post_install:
+        hfs_scan = sorted([f.path for f in os.scandir(cliargs.results_directory)
+                           if f.is_file() and f.name.startswith("hfs-") and f.name.endswith(".json")])
+        if hfs_scan:
+          logger.info("Reading HFS data from: {}".format(hfs_scan[-1]))
+          with open(hfs_scan[-1]) as f:
+            hfs_data = json.load(f)
+        else:
+          logger.info("No hostfirmwaresettings-post-install-*.json or hfs-*.json found, hw_profile_duration will be empty")
+      if not hfc_post_install:
+        hfc_scan = sorted([f.path for f in os.scandir(cliargs.results_directory)
+                           if f.is_file() and f.name.startswith("hfc-") and f.name.endswith(".json")])
+        if hfc_scan:
+          logger.info("Reading HFC data from: {}".format(hfc_scan[-1]))
+          with open(hfc_scan[-1]) as f:
+            hfc_data = json.load(f)
+        else:
+          logger.info("No hostfirmwarecomponents-post-install-*.json or hfc-*.json found, hw_profile_duration will be empty")
+    else:
+      if not hfs_post_install:
+        hfs_raw_file = "{}/hfs-{}.json".format(cliargs.results_directory, ts)
+        oc_cmd = ["oc", "get", "hostfirmwaresettings", "-A", "-o", "json"]
+        rc, output = command(oc_cmd, False, retries=3, no_log=True)
+        if rc == 0:
+          with open(hfs_raw_file, "w") as f:
+            f.write(output)
+          hfs_data = json.loads(output)
+        else:
+          logger.warning("oc get hostfirmwaresettings rc: {}, hw_profile_duration will be empty".format(rc))
+      if not hfc_post_install:
+        hfc_raw_file = "{}/hfc-{}.json".format(cliargs.results_directory, ts)
+        oc_cmd = ["oc", "get", "hostfirmwarecomponents", "-A", "-o", "json"]
+        rc, output = command(oc_cmd, False, retries=3, no_log=True)
+        if rc == 0:
+          with open(hfc_raw_file, "w") as f:
+            f.write(output)
+          hfc_data = json.loads(output)
+        else:
+          logger.warning("oc get hostfirmwarecomponents rc: {}, hw_profile_duration will be empty".format(rc))
+
+  hfs_change_ltts = {}
+  for hfs_item in hfs_data.get("items", []):
+    hfs_name = hfs_item.get("metadata", {}).get("name", "")
+    for c in hfs_item.get("status", {}).get("conditions", []):
+      if c.get("type") == "ChangeDetected":
+        hfs_change_ltts[hfs_name] = c.get("lastTransitionTime", "")
+        break
+
+  hfc_change_ltts = {}
+  for hfc_item in hfc_data.get("items", []):
+    hfc_name = hfc_item.get("metadata", {}).get("name", "")
+    for c in hfc_item.get("status", {}).get("conditions", []):
+      if c.get("type") == "ChangeDetected":
+        hfc_change_ltts[hfc_name] = c.get("lastTransitionTime", "")
+        break
+
   logger.info("Writing CSV: {}".format(bmh_csv_file))
   with open(bmh_csv_file, "w") as csv_file:
     csv_file.write("namespace,name,scenario,provisioning_state,creationTimestamp,"
@@ -98,7 +175,7 @@ def main():
         "Manageable_ltt,Progressing_ltt,Provisioned_ltt,"
         "register_duration,inspect_duration,provision_duration,deprovision_duration,"
         "ct_register_start,register_inspect_gap,inspect_provision_gap,"
-        "total_duration\n")
+        "total_duration,hfs_change_ltt,hfc_change_ltt,hw_profile_duration\n")
 
   register_durations = []
   inspect_durations = []
@@ -106,6 +183,7 @@ def main():
   ai_provision_durations = []
   ai_total_durations = []
   ibi_total_durations = []
+  hw_profile_durations = []
   fleet_earliest_creation = None
   fleet_latest_completion = None
   total_count = 0
@@ -183,6 +261,11 @@ def main():
     ct_register_start_duration = compute_duration(register_start, bmh_ct)
     register_inspect_gap = compute_duration(inspect_start, register_end)
     inspect_provision_gap = compute_duration(provision_start, inspect_end)
+    hfs_ltt_str = hfs_change_ltts.get(bmh_name, "")
+    hfc_ltt_str = hfc_change_ltts.get(bmh_name, "")
+    hfs_ltt = parse_ts(hfs_ltt_str)
+    hfc_ltt = parse_ts(hfc_ltt_str)
+    hw_profile_duration = compute_duration(hfs_ltt, hfc_ltt)
 
     total_duration = 0
     if scenario == "ai" and provisioning_state == "provisioned" and provision_end != "":
@@ -222,12 +305,14 @@ def main():
       ai_total_durations.append(total_duration)
     if scenario == "ibi" and provisioning_state == "externally provisioned" and has_duration(provisioned_ltt, bmh_ct) and total_duration >= 0:
       ibi_total_durations.append(total_duration)
+    if has_duration(hfs_ltt, hfc_ltt) and hw_profile_duration > 0:
+      hw_profile_durations.append(hw_profile_duration)
 
     logger.debug("{}/{}, {}, {}, {}".format(bmh_namespace, bmh_name, scenario, provisioning_state, bmh_ct))
 
     with open(bmh_csv_file, "a") as csv_file:
       csv_file.write(
-          "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n".format(
+          "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n".format(
           bmh_namespace, bmh_name, scenario, provisioning_state, bmh_ct,
           register_start, register_end, inspect_start, inspect_end,
           provision_start, provision_end, deprovision_start, deprovision_end,
@@ -237,7 +322,7 @@ def main():
           condition_ltts["Progressing"], condition_ltts["Provisioned"],
           register_duration, inspect_duration, provision_duration, deprovision_duration,
           ct_register_start_duration, register_inspect_gap, inspect_provision_gap,
-          total_duration))
+          total_duration, hfs_ltt_str, hfc_ltt_str, hw_profile_duration))
 
   logger.info("Writing Stats: {}".format(bmh_stats_file))
 
@@ -268,6 +353,9 @@ def main():
     if len(ibi_total_durations) > 0:
       write_stats_block(stats_file,
           "Total Duration Stats (IBI) on BareMetalHosts (creationTimestamp to Provisioned condition)", ibi_total_durations)
+    if len(hw_profile_durations) > 0:
+      write_stats_block(stats_file,
+          "Hardware Profile Duration Stats on BareMetalHosts (HostFirmwareComponents to HostFirmwareSettings ChangeDetected)", hw_profile_durations)
 
   end_time = time.time()
   logger.info("Took {}s".format(round(end_time - start_time, 1)))

@@ -60,8 +60,8 @@ class OCloudMonitor(Thread):
       csv_file.write(
           "date,"
           "bmh_committed,"
-          "bmh_inspecting,bmh_inspect_complete,bmh_inspect_failed,"
-          "bmh_available,bmh_provisioning,bmh_provisioned,bmh_error,"
+          "bmh_registering,bmh_inspecting,bmh_inspect_complete,bmh_inspect_failed,"
+          "bmh_available,bmh_preparing,bmh_provisioning,bmh_provisioned,bmh_error,"
           "pr_applied,pr_patched,pr_pending,pr_progressing,pr_fulfilled,pr_failed,"
           "pr_installed,pr_upgraded,pr_upgrade_failed,"
           "managed,"
@@ -72,8 +72,10 @@ class OCloudMonitor(Thread):
       start_sample_time = time.time()
 
       bmh_committed = len(self.committed_hosts)
+      bmh_registering = 0
       bmh_inspecting = 0
       bmh_available = 0
+      bmh_preparing = 0
       bmh_provisioning = 0
       bmh_provisioned = 0
       bmh_error = 0
@@ -102,16 +104,22 @@ class OCloudMonitor(Thread):
         name = item.get("metadata", {}).get("name", "")
         if state == "unmanaged":
           continue
-        if state == "inspecting":
+        if state == "registering":
+          bmh_registering += 1
+        elif state == "inspecting":
           bmh_inspecting += 1
         elif state == "available":
           bmh_available += 1
+        elif state == "preparing":
+          bmh_preparing += 1
         elif state == "provisioning":
           bmh_provisioning += 1
         elif state in ("provisioned", "externally provisioned"):
           bmh_provisioned += 1
         elif state:
           bmh_error += 1
+          logger.warning("BMH {}/{} untracked state: {}".format(
+              item.get("metadata", {}).get("namespace", ""), name, state))
         if name in self.committed_hosts:
           inspect_end = item.get("status", {}).get("operationHistory", {}).get("inspect", {}).get("end", "")
           if state == "available" and inspect_end:
@@ -209,8 +217,10 @@ class OCloudMonitor(Thread):
 
       # Update shared monitor_data
       self.monitor_data["bmh_committed"] = bmh_committed
+      self.monitor_data["bmh_registering"] = bmh_registering
       self.monitor_data["bmh_inspecting"] = bmh_inspecting
       self.monitor_data["bmh_available"] = bmh_available
+      self.monitor_data["bmh_preparing"] = bmh_preparing
       self.monitor_data["bmh_provisioning"] = bmh_provisioning
       self.monitor_data["bmh_provisioned"] = bmh_provisioned
       self.monitor_data["bmh_error"] = bmh_error
@@ -234,11 +244,11 @@ class OCloudMonitor(Thread):
 
       # Write CSV row
       with open(self.csv_file, "a") as csv_file:
-        csv_file.write("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n".format(
+        csv_file.write("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n".format(
             datetime.fromtimestamp(start_sample_time, tz=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
             bmh_committed,
-            bmh_inspecting, bmh_inspect_complete, bmh_inspect_failed,
-            bmh_available, bmh_provisioning, bmh_provisioned, bmh_error,
+            bmh_registering, bmh_inspecting, bmh_inspect_complete, bmh_inspect_failed,
+            bmh_available, bmh_preparing, bmh_provisioning, bmh_provisioned, bmh_error,
             self.monitor_data["pr_applied"], self.monitor_data["pr_patched"],
             pr_pending, pr_progressing, pr_fulfilled, pr_failed,
             pr_installed, pr_upgraded, pr_upgrade_failed,
@@ -248,8 +258,8 @@ class OCloudMonitor(Thread):
         ))
 
       logger.debug("BMH committed (GitOps applied): {}".format(bmh_committed))
-      logger.debug("BMH inspecting/available/provisioning/provisioned/error: {}/{}/{}/{}/{}".format(
-          bmh_inspecting, bmh_available, bmh_provisioning, bmh_provisioned, bmh_error))
+      logger.debug("BMH registering/inspecting/available/preparing/provisioning/provisioned/error: {}/{}/{}/{}/{}/{}/{}".format(
+          bmh_registering, bmh_inspecting, bmh_available, bmh_preparing, bmh_provisioning, bmh_provisioned, bmh_error))
       logger.debug("BMH inspect complete/failed (committed): {}/{}".format(
           bmh_inspect_complete, bmh_inspect_failed))
       logger.debug("PR pending/progressing/fulfilled/failed: {}/{}/{}/{}".format(
