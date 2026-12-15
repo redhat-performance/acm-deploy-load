@@ -169,10 +169,10 @@ def main():
                       help="Hub cluster kubeconfig")
   parser.add_argument("-m", "--method", choices=["ai", "ibi"], default="ibi",
                       help="Install method: ai (Assisted Installer) or ibi (Image-Based Installer)")
-  parser.add_argument("--baremetalhost-manifests", type=str, default="/root/hv-vm/sno/ocloud-inventory/",
-                      help="Directory with BMH YAML files for inspection")
-  parser.add_argument("--provisioningrequest-manifests", type=str, default="",
-                      help="Directory with *-provisioningrequest.yml files (default: /root/hv-vm/sno/ocloud-{method}-provisioningrequest/)")
+  parser.add_argument("--baremetalhost-manifests", type=str, nargs='+', default=[],
+                      help="Directory/directories with BMH YAML files for inspection; searched non-recursively. If omitted, scans /root/hv-vm/*/ocloud-inventory/ for *.yaml files")
+  parser.add_argument("--provisioningrequest-manifests", type=str, nargs='+', default=[],
+                      help="Directory/directories with *-provisioningrequest.yml files; searched non-recursively. If omitted, scans /root/hv-vm/*/ocloud-{method}-provisioningrequest/ for *-provisioningrequest.yml files")
   parser.add_argument("--argocd-directory", type=str,
                       default="/root/rhacm-ztp/telco-reference/telco-ran/configuration/argocd",
                       help="Root of the ArgoCD git repo; used as the git working directory for commits and to locate the resource pool kustomization under clustertemplates/inventory/{resourcepool-name}/")
@@ -254,10 +254,6 @@ def main():
   if cliargs.debug:
     logger.setLevel(logging.DEBUG)
 
-  # Set defaults that depend on --method
-  if not cliargs.provisioningrequest_manifests:
-    cliargs.provisioningrequest_manifests = "/root/hv-vm/sno/ocloud-{}-provisioningrequest/".format(cliargs.method)
-
   phase_break()
   if cliargs.dry_run:
     logger.info("O-Cloud Deploy Load - Dry Run")
@@ -279,13 +275,20 @@ def main():
     if cliargs.dry_run:
       all_pr_files = ["dryrun-pr-{:05d}-provisioningrequest.yml".format(i) for i in range(5)]
     else:
-      all_pr_files = sorted(glob.glob(
-          os.path.join(cliargs.provisioningrequest_manifests, "*-provisioningrequest.yml")))
+      if cliargs.provisioningrequest_manifests:
+        found = []
+        for d in cliargs.provisioningrequest_manifests:
+          found.extend(glob.glob(os.path.join(d, "*-provisioningrequest.yml")))
+        all_pr_files = sorted(set(found))
+      else:
+        all_pr_files = sorted(glob.glob(
+            "/root/hv-vm/*/ocloud-{}-provisioningrequest/*-provisioningrequest.yml".format(cliargs.method)))
+    pr_search_dirs = cliargs.provisioningrequest_manifests or ["/root/hv-vm/*/ocloud-{}-provisioningrequest/".format(cliargs.method)]
     if not cliargs.no_shuffle:
       random.shuffle(all_pr_files)
-    logger.info("Discovered {} PR manifest files".format(len(all_pr_files)))
+    logger.info("Discovered {} PR manifest files from {}".format(len(all_pr_files), pr_search_dirs))
     if not all_pr_files and not cliargs.dry_run:
-      logger.error("No PR manifest files found in {}".format(cliargs.provisioningrequest_manifests))
+      logger.error("No PR manifest files found under {}".format(pr_search_dirs))
       sys.exit(1)
     pr_classification = classify_pr_files(all_pr_files, cliargs.clustertemplate_name, cliargs.dry_run)
     logger.info("PR classification: {} SNO, {} MNO (total nodes: {})".format(
@@ -342,7 +345,8 @@ def main():
   if not cliargs.skip_inspection:
     logger.info(" * Phase 2 (Inspection): batch={}, interval={}s, timeout={}s".format(
         cliargs.inspect_batch, cliargs.inspect_interval, cliargs.inspect_timeout))
-    logger.info("   * BMH manifests: {}".format(cliargs.baremetalhost_manifests))
+    logger.info("   * BMH manifests: {}".format(
+        cliargs.baremetalhost_manifests or ["/root/hv-vm/*/ocloud-inventory/"]))
     if not cliargs.skip_install:
       logger.info("   * Post-inspect cooldown: {}s :: {}".format(
           cliargs.inspect_cooldown, str(timedelta(seconds=cliargs.inspect_cooldown))))
@@ -351,7 +355,9 @@ def main():
   if not cliargs.skip_install:
     logger.info(" * Phase 3 (Install): batch={}, interval={}s, timeout={}s".format(
         cliargs.install_batch, cliargs.install_interval, cliargs.install_timeout))
-    logger.info("   * PR manifests: {}".format(cliargs.provisioningrequest_manifests))
+    logger.info("   * PR manifests: {}".format(
+        cliargs.provisioningrequest_manifests or
+        ["/root/hv-vm/*/ocloud-{}-provisioningrequest/".format(cliargs.method)]))
     if not effective_skip_upgrade:
       logger.info("   * Post-install cooldown: {}s :: {}".format(
           cliargs.install_cooldown, str(timedelta(seconds=cliargs.install_cooldown))))
@@ -380,12 +386,30 @@ def main():
     if cliargs.dry_run:
       all_bmh_files = ["dryrun-host-{:05d}.yaml".format(i) for i in range(10)]
     else:
-      all_bmh_files = sorted(glob.glob(os.path.join(cliargs.baremetalhost_manifests, "*.yaml")))
+      if cliargs.baremetalhost_manifests:
+        found = []
+        for d in cliargs.baremetalhost_manifests:
+          found.extend(glob.glob(os.path.join(d, "*.yaml")))
+        all_bmh_files = sorted(set(found))
+      else:
+        all_bmh_files = sorted(glob.glob("/root/hv-vm/*/ocloud-inventory/*.yaml"))
+    bmh_search_dirs = cliargs.baremetalhost_manifests or ["/root/hv-vm/*/ocloud-inventory/"]
     if not cliargs.no_shuffle:
       random.shuffle(all_bmh_files)
-    logger.info("Discovered {} BMH manifest files".format(len(all_bmh_files)))
+    logger.info("Discovered {} BMH manifest files from {}".format(len(all_bmh_files), bmh_search_dirs))
     if not all_bmh_files and not cliargs.dry_run:
-      logger.error("No BMH manifest files found in {}".format(cliargs.baremetalhost_manifests))
+      logger.error("No BMH manifest files found under {}".format(bmh_search_dirs))
+      sys.exit(1)
+    # Manifests from multiple source dirs are copied into one shared pool dir by
+    # basename; duplicate basenames would overwrite each other and duplicate kustomization entries
+    basename_map = {}
+    for f in all_bmh_files:
+      basename_map.setdefault(os.path.basename(f), []).append(f)
+    collisions = {b: p for b, p in basename_map.items() if len(p) > 1}
+    if collisions:
+      logger.error("BMH manifest basename collisions detected; resolve before deploying:")
+      for b, paths in sorted(collisions.items()):
+        logger.error("  {}: {}".format(b, ", ".join(sorted(paths))))
       sys.exit(1)
 
   os.makedirs(base_dir_results, exist_ok=True)
