@@ -65,6 +65,12 @@ cat ${output_dir}/aci.status | grep "InstallationFailed" | awk '{print $1}' > ${
 cat ${output_dir}/aci.status | grep "InstallationNotStarted" | awk '{print $1}' > ${output_dir}/aci.InstallationNotStarted
 cat ${output_dir}/aci.status | grep "InstallationInProgress" | awk '{print $1}' > ${output_dir}/aci.InstallationInProgress
 
+oc get agentserviceconfigs > ${output_dir}/agentserviceconfigs
+oc get agentserviceconfigs -o yaml > ${output_dir}/agentserviceconfigs.yaml
+
+oc get agents -A > ${output_dir}/agents
+oc get agents -A -o yaml > ${output_dir}/agents.yaml
+
 echo "$(date -u) :: Collecting imageclusterinstall data"
 
 oc get imageclusterinstall -A --no-headers -o custom-columns=NAME:'.metadata.name',COMPLETED:'.status.conditions[?(@.type=="Completed")].reason' > ${output_dir}/ici.status

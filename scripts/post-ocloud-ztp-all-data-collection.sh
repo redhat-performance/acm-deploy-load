@@ -114,6 +114,12 @@ cat ${output_dir}/aci.status | grep -v local-agent-cluster | grep -v local-clust
 cat ${output_dir}/aci.status | grep "InstallationCompleted" | grep -v local-agent-cluster | \
   grep -v local-cluster | awk '{print $1}' > ${output_dir}/aci.InstallationCompleted
 
+oc get agentserviceconfigs > ${output_dir}/agentserviceconfigs
+oc get agentserviceconfigs -o yaml > ${output_dir}/agentserviceconfigs.yaml
+
+oc get agents -A > ${output_dir}/agents
+oc get agents -A -o yaml > ${output_dir}/agents.yaml
+
 echo "$(date -u) :: Collecting O-Cloud Manager data"
 
 oc get clustertemplates -A > ${output_dir}/clustertemplates
