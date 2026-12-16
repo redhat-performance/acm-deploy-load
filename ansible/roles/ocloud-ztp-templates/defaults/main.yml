@@ -126,6 +126,11 @@ operator_index_tag: v4.22
 disconnected_certified_operator_index_name: redhat/certified-operator-index
 disconnected_certified_operator_index_tag: v4.22
 
+# Override the cluster-logging operator channel in the generated PolicyTemplate.
+# Empty string (default) inherits the channel from the source-cr.
+# Set to e.g. "stable-6.7" for OCP 5.0 where the operator ships on a separate channel.
+cluster_logging_channel: ""
+
 # oadp s3 credentials
 s3_access_key_id: rustfs
 s3_secret_access_key: rustfs123
