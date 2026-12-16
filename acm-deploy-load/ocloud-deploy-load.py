@@ -45,30 +45,20 @@ logging.Formatter.converter = time.gmtime
 
 def log_monitor_data(monitor_data, elapsed_seconds):
   logger.info("Elapsed total time: {}s :: {}".format(elapsed_seconds, str(timedelta(seconds=elapsed_seconds))))
-  logger.info("BMH Committed (GitOps applied): {}".format(monitor_data["bmh_committed"]))
-  logger.info("BMH Inspecting: {}".format(monitor_data["bmh_inspecting"]))
-  logger.info("BMH Available (Inspect Complete): {}".format(monitor_data["bmh_inspect_complete"]))
-  logger.info("BMH Inspect Failed: {}".format(monitor_data["bmh_inspect_failed"]))
-  logger.info("BMH Provisioning: {}".format(monitor_data["bmh_provisioning"]))
-  logger.info("BMH Provisioned: {}".format(monitor_data["bmh_provisioned"]))
-  logger.info("BMH Error: {}".format(monitor_data["bmh_error"]))
-  logger.info("PR Applied: {}".format(monitor_data["pr_applied"]))
-  logger.info("PR Patched (for upgrade): {}".format(monitor_data["pr_patched"]))
-  logger.info("PR Pending: {}".format(monitor_data["pr_pending"]))
-  logger.info("PR Progressing: {}".format(monitor_data["pr_progressing"]))
-  logger.info("PR Fulfilled: {}".format(monitor_data["pr_fulfilled"]))
-  logger.info("PR Failed: {}".format(monitor_data["pr_failed"]))
-  logger.info("PR Installed (ConfigurationApplied): {}".format(monitor_data["pr_installed"]))
-  logger.info("PR Upgraded (UpgradeCompleted): {}".format(monitor_data["pr_upgraded"]))
-  logger.info("PR Upgrade Failed: {}".format(monitor_data["pr_upgrade_failed"]))
-  logger.info("Managed Clusters: {}".format(monitor_data["managed"]))
-  logger.info("CI Not Started: {}".format(monitor_data["ci_notstarted"]))
-  logger.info("CI Progressing: {}".format(monitor_data["ci_progressing"]))
-  logger.info("CI Failed: {}".format(monitor_data["ci_failed"]))
-  logger.info("CI Completed: {}".format(monitor_data["ci_completed"]))
-  logger.info("ICI/ACI Installing: {}".format(monitor_data["ici_aci_installing"]))
-  logger.info("ICI/ACI Failed: {}".format(monitor_data["ici_aci_failed"]))
-  logger.info("ICI/ACI Completed: {}".format(monitor_data["ici_aci_completed"]))
+  logger.info("BMH committed={} registering={} inspecting={} available(ok={} fail={}) preparing={} provisioning={} provisioned={} error={}".format(
+      monitor_data["bmh_committed"], monitor_data["bmh_registering"], monitor_data["bmh_inspecting"],
+      monitor_data["bmh_inspect_complete"], monitor_data["bmh_inspect_failed"],
+      monitor_data["bmh_preparing"], monitor_data["bmh_provisioning"],
+      monitor_data["bmh_provisioned"], monitor_data["bmh_error"]))
+  logger.info("PR applied={} patched={} pending={} progressing={} fulfilled={} failed={} installed={} upgraded={} upgrade_failed={}".format(
+      monitor_data["pr_applied"], monitor_data["pr_patched"], monitor_data["pr_pending"],
+      monitor_data["pr_progressing"], monitor_data["pr_fulfilled"], monitor_data["pr_failed"],
+      monitor_data["pr_installed"], monitor_data["pr_upgraded"], monitor_data["pr_upgrade_failed"]))
+  logger.info("Managed={} CI notstarted={} progressing={} failed={} completed={}".format(
+      monitor_data["managed"], monitor_data["ci_notstarted"], monitor_data["ci_progressing"],
+      monitor_data["ci_failed"], monitor_data["ci_completed"]))
+  logger.info("ICI/ACI installing={} failed={} completed={}".format(
+      monitor_data["ici_aci_installing"], monitor_data["ici_aci_failed"], monitor_data["ici_aci_completed"]))
 
 
 def run_analyzer(script, extra_args, report_dir, base_dir, dry_run):
@@ -92,6 +82,24 @@ def capture_hostfirmwarecomponents(report_dir, kubeconfig, dry_run, phase):
   rc, output = command(cmd, dry_run, retries=3, no_log=True)
   if rc != 0:
     logger.warning("Unable to capture post-{} HostFirmwareComponents: rc={}".format(phase, rc))
+    return
+  if dry_run:
+    return
+  with open(output_file, "w") as data_file:
+    data_file.write(output)
+
+
+def capture_hostfirmwaresettings(report_dir, kubeconfig, dry_run, phase):
+  """Store the HostFirmwareSettings inventory after a deployment phase."""
+  ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+  output_file = os.path.join(
+      report_dir, "hostfirmwaresettings-post-{}-{}.json".format(phase, ts))
+  cmd = ["oc", "--kubeconfig", kubeconfig, "get", "hostfirmwaresettings",
+         "-A", "-o", "json"]
+  logger.info("Capturing post-{} HostFirmwareSettings: {}".format(phase, output_file))
+  rc, output = command(cmd, dry_run, retries=3, no_log=True)
+  if rc != 0:
+    logger.warning("Unable to capture post-{} HostFirmwareSettings: rc={}".format(phase, rc))
     return
   if dry_run:
     return
@@ -626,6 +634,8 @@ def main():
 
     run_analyzer("analyze-provisioningrequests.py", [], report_dir, base_dir, cliargs.dry_run)
     capture_hostfirmwarecomponents(
+        report_dir, cliargs.kubeconfig, cliargs.dry_run, "install")
+    capture_hostfirmwaresettings(
         report_dir, cliargs.kubeconfig, cliargs.dry_run, "install")
 
     if not cliargs.no_prometheus_analysis:

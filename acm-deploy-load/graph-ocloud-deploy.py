@@ -213,7 +213,7 @@ def main():
   d = cliargs.results_directory
 
   make_graph(df, "date",
-      ["bmh_committed", "bmh_inspecting", "bmh_available", "bmh_inspect_failed", "bmh_provisioning", "bmh_provisioned", "bmh_error"],
+      ["bmh_committed", "bmh_registering", "bmh_inspecting", "bmh_available", "bmh_inspect_failed", "bmh_preparing", "bmh_provisioning", "bmh_provisioned", "bmh_error"],
       l_hosts, title_base, phases, x_range, cliargs.width, cliargs.height,
       "{}/ocloud-bmh-{}.png".format(d, ts))
 
