@@ -88,6 +88,9 @@ policies:
   - path: source-crs/cluster-logging/ClusterLogSubscription.yaml
     patches:
     - spec:
+{% if cluster_logging_channel %}
+        channel: "{{ cluster_logging_channel }}"
+{% endif %}
         source: {{ 'redhat-operators-disconnected' if rhacm_disconnected_registry and rhacm_disconnected_registry|length > 1 else 'redhat-operators' }}
         installPlanApproval:
           {%- raw %}
