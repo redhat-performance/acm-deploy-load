@@ -24,6 +24,20 @@ type: Opaque
 data:
   password: {{ bmc_password_base64 }}
   username: {{ bmc_username_base64 }}
+{% if hub_side_cluster_templating %}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ inventory_hostname }}
+  namespace: {{ hub_side_cm_namespace }}
+data:
+  s3_provider: "{{ hub_side_s3_provider }}"
+  s3_url: "{{ hub_side_s3_url }}"
+  s3_bucket_name: "{{ inventory_hostname }}-ibu"
+  ptp_if_name: "{{ hub_side_ptp_if_name }}"
+  note: "This content is destined for {{ inventory_hostname }}"
+{% endif %}
 ---
 apiVersion: siteconfig.open-cluster-management.io/v1alpha1
 kind: ClusterInstance

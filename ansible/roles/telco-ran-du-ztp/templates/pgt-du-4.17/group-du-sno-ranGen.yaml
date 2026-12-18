@@ -24,9 +24,9 @@ spec:
           - velero:
               config:
                 region: us-east-1
-                s3Url: {{ oadp_s3Url }}
+                s3Url: {% include 'pg-common/hub-side-oadp-s3url.j2' %}
               objectStorage:
-                bucket: '{% raw %}{{hub (printf "%s" .ManagedClusterName) hub}}{% endraw %}-ibu'
+                bucket: {% include 'pg-common/hub-side-oadp-bucket.j2' %}
     - fileName: OadpBackupStorageLocationStatus.yaml
       policyName: "{{ 'oadp-config' if manyPolicies else 'config' }}-policy"
     - fileName: OadpCm.yaml
@@ -140,7 +140,7 @@ spec:
         profile:
         - name: "slave"
           # This interface must match the hardware in this group
-          interface: "ens5f0"
+          interface: {% include 'pg-common/hub-side-ptp-interface.j2' %}
           ptp4lOpts: "-2 -s --summary_interval -4"
           phc2sysOpts: "-a -r -n 24"
     - fileName: SriovOperatorConfigForSNO.yaml

@@ -42,9 +42,9 @@ policies:
             - velero:
                 config:
                   region: us-east-1
-                  s3Url: {{ oadp_s3Url }}
+                  s3Url: {% include 'pg-common/hub-side-oadp-s3url.j2' %}
                 objectStorage:
-                  bucket: '{% raw %}{{hub (printf "%s" .ManagedClusterName) hub}}{% endraw %}-ibu'
+                  bucket: {% include 'pg-common/hub-side-oadp-bucket.j2' %}
     - path: source-crs/OadpBackupStorageLocationStatus.yaml
     - path: source-crs/OadpCm.yaml
 {% endif %}
@@ -102,7 +102,7 @@ policies:
 {% include 'pg-common/group-hub-annotations-12.j2' %}
           spec:
             profile:
-                - interface: ens5f0
+                - interface: {% include 'pg-common/hub-side-ptp-interface.j2' %}
                   name: slave
                   phc2sysOpts: -a -r -n 24
                   ptp4lOpts: -2 -s --summary_interval -4
