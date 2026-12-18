@@ -21,6 +21,13 @@ setup_ran_du_ztp: false
 # Setup O-Cloud Manager ZTP
 setup_ocloud_ztp: false
 
+# Hub-side templating (SNO): per-cluster ConfigMaps in ClusterInstance manifests +
+# fromConfigMap lookups for OADP S3 / PTP in group-du-sno policies. Default off.
+hub_side_cluster_templating: false
+# When testing IBU with hub-templated OADP fields, also set:
+# include_oadp_operator: true
+# include_lca_operator: true
+
 # ZTP DU Policies
 setup_ztp_sno_policy: true
 setup_ztp_compact_policy: true

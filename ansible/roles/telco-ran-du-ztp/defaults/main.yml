@@ -81,6 +81,16 @@ extraHubGroupTemplates: false
 # When enabled, creates extra annotations from site specific ConfigMaps on hub in group policy manifests
 extraHubSiteTemplates: false
 
+# Hub-side templating: resolve OADP S3 + PTP interface fields via fromConfigMap
+# against per-cluster ConfigMaps (name=ManagedClusterName) in ztp-group.
+# Independent of include_oadp_operator / include_lca_operator (do not auto-enable those).
+# Pair with hub_side_cluster_templating on sno-create-manifests so ConfigMaps are emitted.
+hub_side_cluster_templating: false
+hub_side_cm_namespace: ztp-group
+hub_side_s3_provider: aws
+hub_side_s3_url: "http://{{ groups['bastion'][0] }}:9000"
+hub_side_ptp_if_name: ens5f0
+
 # PolicyGenerator (PG) is the default; set to false for deprecated PolicyGenTemplate (PGT)
 acm_policygenerator: true
 

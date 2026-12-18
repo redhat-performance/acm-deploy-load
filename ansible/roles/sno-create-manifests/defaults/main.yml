@@ -54,6 +54,15 @@ ai_siteconfig_cpuset: "0-3"
 # Include a manifest to partition varlibcontainers for IBU/IBI
 ai_clusterinstance_varlibcontainers_partitioned: true
 
+# Hub-side templating: emit per-cluster ConfigMap (name=inventory_hostname) in
+# AI/IBI ClusterInstance manifests for fromConfigMap lookups in group-du-sno policies.
+# Independent of include_oadp_operator / include_lca_operator.
+hub_side_cluster_templating: false
+hub_side_cm_namespace: ztp-group
+hub_side_s3_provider: aws
+hub_side_s3_url: "http://{{ groups['bastion'][0] }}:9000"
+hub_side_ptp_if_name: ens5f0
+
 # Defaults for AI clusterinstance templates
 # Original template is ai-cluster-templates-v1
 # Custom templates available: ai-cluster-templates-v1-obs, ai-cluster-templates-v1-search, ai-cluster-templates-v1-search-obs

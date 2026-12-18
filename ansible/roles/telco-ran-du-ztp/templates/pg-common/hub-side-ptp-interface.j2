@@ -1,0 +1,1 @@
+{% if hub_side_cluster_templating %}'{% raw %}{{hub fromConfigMap "" (printf "%s" .ManagedClusterName) "ptp_if_name" hub}}{% endraw %}'{% else %}ens5f0{% endif %}

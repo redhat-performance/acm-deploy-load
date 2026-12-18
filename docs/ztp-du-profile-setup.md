@@ -194,13 +194,39 @@ group_policy_storage_name: "config-policy"
 
 ### Hub Side Templating
 
+#### Annotation-only lookups (existing)
+
 These variables add hub-side template annotations to policy manifests, useful for scale testing with per-cluster or per-group ConfigMap lookups.
 
 | Variable | Default | Description |
 | - | - | - |
 | `extraHubCommonTemplates` | `false` | Add hub side templating annotations in common policy manifests (subscriptions, catalog sources) |
 | `extraHubGroupTemplates` | `false` | Add hub side templating annotations in group policy manifests (SriovOperatorConfig, PtpConfigSlave, TunedPerformancePatch, etc.) |
-| `extraHubSiteTemplates` | `false` | Add per-site hub side templating annotations from site-specific ConfigMaps |
+| `extraHubSiteTemplates` | `false` | Add per-site hub side templating annotations from site-specific ConfigMaps (`site-<hostname>` in `ztp-group`; pair with `ai_resource_site_data` on SiteConfig resources) |
+
+#### Field-level per-cluster ConfigMaps (SNO)
+
+When enabled, SNO AI/IBI ClusterInstance manifests from `sno-manifests.yml` include a hub ConfigMap named after the cluster (`{{ inventory_hostname }}`) in namespace `ztp-group`, and the `group-du-sno` PolicyGenerator resolves OADP S3 and PTP interface fields via `fromConfigMap` against that map.
+
+| Variable | Default | Description |
+| - | - | - |
+| `hub_side_cluster_templating` | `false` | Emit per-cluster ConfigMaps in AI/IBI ClusterInstance manifests and switch `group-du-sno` OADP/PTP fields to `fromConfigMap` |
+| `hub_side_cm_namespace` | `ztp-group` | Namespace for the per-cluster ConfigMaps (empty namespace in `fromConfigMap` resolves to the policy namespace) |
+| `hub_side_s3_provider` | `aws` | Value written to ConfigMap key `s3_provider` |
+| `hub_side_s3_url` | `http://{{ bastion }}:9000` | Value written to ConfigMap key `s3_url` |
+| `hub_side_ptp_if_name` | `ens5f0` | Value written to ConfigMap key `ptp_if_name` |
+
+ConfigMap data keys: `s3_provider`, `s3_url`, `s3_bucket_name` (`<cluster>-ibu`), `ptp_if_name`, `note`.
+
+This flag is independent of `include_oadp_operator` / `include_lca_operator` — it does not auto-enable those. OADP `fromConfigMap` lookups only apply when `include_oadp_operator: true`. PTP interface always switches when `hub_side_cluster_templating` is on. Compact/standard and O-Cloud are out of scope for this gate.
+
+Example for an IBU + hub-templating run:
+
+```yaml
+hub_side_cluster_templating: true
+include_oadp_operator: true
+include_lca_operator: true
+```
 
 ### Performance Profile
 

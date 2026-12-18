@@ -1,0 +1,1 @@
+{% if hub_side_cluster_templating %}'{% raw %}{{hub fromConfigMap "" (printf "%s" .ManagedClusterName) "s3_provider" hub}}{% endraw %}'{% else %}aws{% endif %}
