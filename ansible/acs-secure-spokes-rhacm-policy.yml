@@ -10,6 +10,11 @@
   vars:
     rox_api_token: "{{ lookup('env', 'ROX_API_TOKEN') }}"
     rox_central_address: "{{ lookup('env', 'ROX_CENTRAL_ADDRESS') }}"
+    acs_delegated_scan_source_registry: "{{ inventory_hostname }}"
+    acs_docker_registry_integration_name: bastion
+    acs_docker_registry_endpoint: "{{ inventory_hostname }}"
+    acs_docker_registry_username: ""
+    acs_docker_registry_password: ""
   roles:
     - role: rhacm-acs-central
       tags: [rhacm-acs-central]
