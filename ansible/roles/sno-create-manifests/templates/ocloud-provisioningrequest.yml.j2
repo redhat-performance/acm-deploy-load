@@ -34,10 +34,6 @@ spec:
       nodes:
       - bootMode: UEFI
         hostName: {{ inventory_hostname }}
-{% if item.type == "ai" %}
-        rootDeviceHints:
-          deviceName: {{ hostvars[inventory_hostname]['install_disk'] | quote }}
-{% endif %}
         nodeLabels:
           node-role.kubernetes.io/master: ""
         nodeNetwork:
@@ -95,10 +91,6 @@ spec:
                 table-id: 254
         nodes:
         - hostName: {{ inventory_hostname }}
-{% if item.type == "ai" %}
-          rootDeviceHints:
-            deviceName: {{ hostvars[inventory_hostname]['install_disk'] | quote }}
-{% endif %}
           nodeNetwork:
             interfaces:
             - name: {{ sno_nic_interface }}
