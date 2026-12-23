@@ -71,11 +71,17 @@ echo "$(date -u) :: Collecting provisioningrequest data"
 oc get provisioningrequests.clcm.openshift.io > ${output_dir}/provisioningrequests
 oc get provisioningrequests.clcm.openshift.io | sort -k 2 > ${output_dir}/provisioningrequests.sorted
 oc get provisioningrequests.clcm.openshift.io -o yaml > ${output_dir}/provisioningrequests.yaml
+oc get provisioningrequests.clcm.openshift.io -o json > ${output_dir}/provisioningrequests.json
 
 cat ${output_dir}/provisioningrequests.sorted | grep -v "PROVISIONDETAILS" | awk '{print $4}' \
   | sort | uniq -c > ${output_dir}/provisioningrequests.status_count
 cat ${output_dir}/provisioningrequests.sorted | grep "failed" | awk '{print $2}' \
   > ${output_dir}/provisioningrequests.failed
+
+echo "$(date -u) :: Collecting policy data"
+
+oc get policy -A > ${output_dir}/policy
+oc get policy -A -o yaml > ${output_dir}/policy.yaml
 
 echo "$(date -u) :: Collecting imagebasedgroupupgrade data"
 
@@ -209,7 +215,51 @@ for cluster in $(cat ${output_dir}/ici.ClusterInstallationSucceeded ${output_dir
     > ${output_dir}/cluster-data/${cluster}/pods
   oc --kubeconfig /root/hv-vm/kc/${cluster}/kubeconfig get csv -A \
     > ${output_dir}/cluster-data/${cluster}/csv
+  oc --kubeconfig /root/hv-vm/kc/${cluster}/kubeconfig get subscriptions.operators.coreos.com -A \
+    > ${output_dir}/cluster-data/${cluster}/subscriptions
+  oc --kubeconfig /root/hv-vm/kc/${cluster}/kubeconfig get imagebasedupgrade -o yaml \
+    > ${output_dir}/cluster-data/${cluster}/imagebasedupgrade.yaml 2>&1 || true
   ping6 -c 2 "${cluster}" > ${output_dir}/cluster-data/${cluster}/ping 2>&1 || true
 done
+
+echo "$(date -u) :: Inspecting failed ProvisioningRequests"
+mkdir -p ${output_dir}/pr-failures
+
+while IFS=$'\t' read -r pr_name cluster; do
+  echo "$(date -u) :: Collecting data for failed PR ${pr_name} / cluster ${cluster}"
+  mkdir -p ${output_dir}/pr-failures/${cluster}
+
+  # Hub-side: PR describe and namespace events (CI/ICI/ACI/BMH collected globally above)
+  oc describe provisioningrequests.clcm.openshift.io ${pr_name} \
+    > ${output_dir}/pr-failures/${cluster}/provisioningrequest.describe 2>&1 || true
+  oc get events -n ${cluster} \
+    > ${output_dir}/pr-failures/${cluster}/events 2>&1 || true
+
+  # Spoke-side: attempt data collection if kubeconfig exists and API is reachable
+  spoke_kc=/root/hv-vm/kc/${cluster}/kubeconfig
+  if [[ -f ${spoke_kc} ]]; then
+    if oc --kubeconfig ${spoke_kc} get pods 2>/dev/null >/dev/null; then
+      oc --kubeconfig ${spoke_kc} get clusterversion \
+        > ${output_dir}/pr-failures/${cluster}/clusterversion 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get clusterversion -o yaml \
+        > ${output_dir}/pr-failures/${cluster}/clusterversion.yaml 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get nodes \
+        > ${output_dir}/pr-failures/${cluster}/nodes 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get clusteroperators \
+        > ${output_dir}/pr-failures/${cluster}/clusteroperators 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get pods -A \
+        > ${output_dir}/pr-failures/${cluster}/pods 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get csv -A \
+        > ${output_dir}/pr-failures/${cluster}/csv 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get subscriptions.operators.coreos.com -A \
+        > ${output_dir}/pr-failures/${cluster}/subscriptions 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get imagebasedupgrade -o yaml \
+        > ${output_dir}/pr-failures/${cluster}/imagebasedupgrade.yaml 2>&1 || true
+      oc --kubeconfig ${spoke_kc} get events -A \
+        > ${output_dir}/pr-failures/${cluster}/events.spoke 2>&1 || true
+    fi
+  fi
+  ping6 -c 2 "${cluster}" > ${output_dir}/pr-failures/${cluster}/ping 2>&1 || true
+done < <(jq -r '.items[] | select(.status.provisioningStatus.provisioningPhase | ascii_downcase | contains("failed")) | [.metadata.name, .spec.templateParameters.clusterInstanceParameters.clusterName] | @tsv' ${output_dir}/provisioningrequests.json 2>/dev/null)
 
 echo "$(date -u) :: Done collecting data"
